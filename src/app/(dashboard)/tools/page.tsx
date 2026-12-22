@@ -130,7 +130,7 @@ export default function ToolsPage() {
     );
   });
   return (
-    <section className="mx-auto max-w-7xl space-y-5 p-4 lg:p-6">
+    <section className="p-4 lg:p-6 space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">Discover tools</h1>

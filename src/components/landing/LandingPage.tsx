@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import type { Route } from "next";
 import {
   ArrowRight,
@@ -280,75 +281,15 @@ export function LandingPage({ guides }: { guides: LandingGuide[] }) {
 
             <div className="relative">
               <div className="absolute -inset-8 -z-10 rounded-[32px] bg-accent/[0.035]" />
-              <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-card">
-                <div className="flex h-12 items-center justify-between border-b border-line px-4">
-                  <div className="flex items-center gap-2">
-                    <span className="h-2 w-2 rounded-full bg-accent" />
-                    <span className="text-xs font-medium text-ink-2">
-                      FXNOD workspace
-                    </span>
-                  </div>
-                  <span className="rounded-full border border-line px-2.5 py-1 text-[10px] uppercase tracking-wider text-ink-3">
-                    Deriv
-                  </span>
-                </div>
-                <div className="grid grid-cols-[56px_1fr]">
-                  <div className="flex min-h-[390px] flex-col items-center gap-3 border-r border-line py-4">
-                    {[ChartCandlestick, Blocks, Bot].map((Icon, index) => (
-                      <span
-                        key={index}
-                        className={`flex h-9 w-9 items-center justify-center rounded-md ${
-                          index === 0
-                            ? "bg-accent/10 text-accent"
-                            : "text-ink-3"
-                        }`}
-                      >
-                        <Icon className="h-4 w-4" />
-                      </span>
-                    ))}
-                  </div>
-                  <div className="p-4 sm:p-5">
-                    <div className="mb-5 flex items-center justify-between">
-                      <div>
-                        <p className="text-xs text-ink-3">Connected account</p>
-                        <p className="mt-1 text-sm font-semibold">Deriv demo</p>
-                      </div>
-                      <span className="rounded-md border border-positive/20 bg-positive/10 px-2.5 py-1 text-[11px] text-positive">
-                        Ready
-                      </span>
-                    </div>
-                    <div className="grid gap-3">
-                      {tools.map((tool) => {
-                        const Icon = tool.icon;
-                        return (
-                          <div
-                            key={tool.name}
-                            className="flex items-center gap-3 rounded-lg border border-line bg-bg/50 p-3"
-                          >
-                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-surface-2 text-accent">
-                              <Icon className="h-5 w-5" />
-                            </span>
-                            <div className="min-w-0">
-                              <p className="text-sm font-semibold">
-                                {tool.name}
-                              </p>
-                              <p className="mt-0.5 truncate text-[11px] text-ink-3">
-                                Available on one connection
-                              </p>
-                            </div>
-                            <ArrowRight className="ml-auto h-4 w-4 text-ink-3" />
-                          </div>
-                        );
-                      })}
-                    </div>
-                    <div className="mt-5 rounded-lg border border-line p-4">
-                      <p className="text-xs text-ink-3">Workspace status</p>
-                      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-2">
-                        <div className="h-full w-[72%] rounded-full bg-accent" />
-                      </div>
-                    </div>
-                  </div>
-                </div>
+              <div className="relative aspect-[1.44] w-full overflow-hidden rounded-xl border border-line bg-surface shadow-card">
+                <Image
+                  src="/assets/hero_right.png"
+                  alt="FXNOD dashboard and Deriv trading terminal"
+                  fill
+                  priority
+                  sizes="(max-width: 1024px) 100vw, 55vw"
+                  className="object-cover"
+                />
               </div>
             </div>
           </div>
