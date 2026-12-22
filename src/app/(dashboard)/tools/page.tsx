@@ -28,9 +28,35 @@ import {
 } from "@/services/commerce";
 import type { FxnodTool } from "@/components/tools/catalog";
 
+type DiscoverFacet = "all" | "active" | "coming_soon" | "deriv" | "bybit" | "binance";
+type ToolPlatform = "deriv" | "bybit" | "binance";
+
+const FACETS: { id: DiscoverFacet; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "active", label: "Active" },
+  { id: "coming_soon", label: "Coming Soon" },
+  { id: "deriv", label: "Deriv" },
+  { id: "bybit", label: "Bybit" },
+  { id: "binance", label: "Binance" },
+];
+
+const TOOL_PLATFORMS: Record<string, ToolPlatform> = {
+  dtrader: "deriv",
+  dbot: "deriv",
+  autohub: "deriv",
+  "bybit-flow": "bybit",
+  "binance-grid": "binance",
+};
+
+const TOOL_NAMES: Record<string, string> = {
+  "bybit-flow": "Bybit Flow",
+  "binance-grid": "Binance Grid",
+};
+
 function cardTool(tool: CommerceTool, catalog: Catalog): FxnodTool {
   return {
     ...tool,
+    name: TOOL_NAMES[tool.id] ?? tool.name,
     href: tool.href ?? undefined,
     icon: "/assets/fxnod-mark.png",
     kind: "paid",
@@ -41,6 +67,7 @@ export default function ToolsPage() {
   const { data, isLoading, isError, refetch } = useCommerce();
   const activation = useToolActivation();
   const [chosenFilter, setFilter] = useState("all");
+  const [facet, setFacet] = useState<DiscoverFacet>("all");
   const [view, setView] = useState<ToolCardView>("grid");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<{
@@ -76,6 +103,12 @@ export default function ToolsPage() {
   const filter = plansOff ? "all" : chosenFilter;
   const bundles = data.offers.filter((o) => o.tier_ids.length > 1);
   const tools = data.tools.filter((tool) => {
+    const platform = TOOL_PLATFORMS[tool.id];
+    const matchesFacet =
+      facet === "all" ||
+      (facet === "active" && tool.status === "published") ||
+      (facet === "coming_soon" && tool.status === "coming_soon") ||
+      facet === platform;
     const tiers = data.tiers.filter((t) => t.tool_id === tool.id);
     const zero = data.offers.some(
       (o) =>
@@ -90,6 +123,7 @@ export default function ToolsPage() {
         .join(" ")
         .toLowerCase()
         .includes(query.toLowerCase()) &&
+      matchesFacet &&
       (filter === "all" ||
         (filter === "zero" && zero) ||
         (filter === "pro" && paid))
@@ -114,41 +148,19 @@ export default function ToolsPage() {
           <ArrowUpRight className="h-4 w-4" />
         </Link>
       </div>
-      <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
-        <label className="relative flex-1">
-          <span className="sr-only">Search tools</span>
-          <Search className="absolute left-3 top-3 h-4 w-4 text-ink-3" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search tools, platforms, strategies…"
-            className="h-10 w-full rounded-lg border border-line bg-surface pl-10 pr-4 text-sm outline-none focus-visible:ring-2 focus-visible:ring-action-line"
-          />
-        </label>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          {!plansOff && (
-            <div className="no-scrollbar flex min-w-0 flex-1 overflow-x-auto rounded-lg border border-line bg-surface p-0.5">
-              {[
-                ["all", "All tools"],
-                ["zero", "$0 offers"],
-                ["pro", "Plans"],
-                ["bundles", "Bundles"],
-              ].map(([key, label]) => (
-                <button
-                  key={key}
-                  aria-pressed={filter === key}
-                  onClick={() => setFilter(key)}
-                  className={cn(
-                    "min-h-11 shrink-0 rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap sm:min-h-9",
-                    filter === key ? "bg-action text-action-ink" : "text-ink-3",
-                  )}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
+      <div className="space-y-3">
+        <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
+          <label className="relative flex-1">
+            <span className="sr-only">Search tools</span>
+            <Search className="absolute left-3 top-3 h-4 w-4 text-ink-3" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search tools, platforms, strategies…"
+              className="h-10 w-full rounded-lg border border-line bg-surface pl-10 pr-4 text-sm outline-none focus-visible:ring-2 focus-visible:ring-action-line"
+            />
+          </label>
           <div className="flex self-end rounded-lg border border-line bg-surface p-0.5">
             {(["grid", "list"] as const).map((v) => (
               <button
@@ -169,6 +181,52 @@ export default function ToolsPage() {
               </button>
             ))}
           </div>
+        </div>
+        <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+          <div
+            aria-label="Filter tools"
+            className="no-scrollbar flex min-w-0 gap-1 overflow-x-auto"
+            role="group"
+          >
+            {FACETS.map(({ id, label }) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={facet === id}
+                onClick={() => setFacet(id)}
+                className={cn(
+                  "min-h-9 shrink-0 rounded-full border px-3 text-xs font-medium transition-colors",
+                  facet === id
+                    ? "border-action-line bg-action/10 text-ink"
+                    : "border-line bg-surface text-ink-3 hover:bg-surface-2 hover:text-ink-2",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {!plansOff && (
+            <div className="no-scrollbar flex min-w-0 flex-1 overflow-x-auto rounded-lg border border-line bg-surface p-0.5">
+              {[
+                ["all", "All offers"],
+                ["zero", "$0 offers"],
+                ["pro", "Plans"],
+                ["bundles", "Bundles"],
+              ].map(([key, label]) => (
+                <button
+                  key={key}
+                  aria-pressed={filter === key}
+                  onClick={() => setFilter(key)}
+                  className={cn(
+                    "min-h-11 shrink-0 rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap sm:min-h-9",
+                    filter === key ? "bg-action text-action-ink" : "text-ink-3",
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
       {error && (
@@ -197,14 +255,17 @@ export default function ToolsPage() {
                 key={tool.id}
                 tool={cardTool(tool, data)}
                 view={view}
+                muted={soon}
                 headerExtra={
-                  tool.access.active ? (
+                  soon ? (
+                    <span className="shrink-0 rounded-full border border-amber-400/15 bg-slate-950/60 px-2.5 py-1 text-[10px] font-medium text-amber-200/75">
+                      Coming soon
+                    </span>
+                  ) : tool.access.active ? (
                     <ActiveBadge />
                   ) : (
                     <span className="text-sm font-semibold">
-                      {soon
-                        ? "Coming soon"
-                        : plansOff
+                      {plansOff
                           ? "Open access"
                           : minimum !== null
                           ? `From ${money(minimum, data.currency)}`
@@ -229,12 +290,25 @@ export default function ToolsPage() {
                       </p>
                     )}
                     <div className="flex gap-2">
-                      {tool.access.active && tool.href ? (
+                      {soon ? (
+                        <Link
+                          href={"/support" as Route}
+                          className="flex h-10 flex-1 items-center justify-center rounded-xl border border-line px-4 text-sm font-medium text-ink-2 transition-colors hover:border-ink-3 hover:bg-surface-2 hover:text-ink"
+                        >
+                          Notify me
+                        </Link>
+                      ) : tool.access.active && tool.href ? (
                         <Link
                           href={tool.href as Route}
                           className="flex h-10 flex-1 items-center justify-center rounded-xl bg-action px-4 text-sm font-medium text-action-ink"
                         >
-                          Open tool
+                          {tool.id === "dtrader"
+                            ? "Open Trader →"
+                            : tool.id === "dbot"
+                              ? "Open Bot Builder →"
+                              : tool.id === "autohub"
+                                ? "Open Auto Hub →"
+                                : "Open tool"}
                         </Link>
                       ) : tool.access.allowed ? (
                         <button
@@ -284,6 +358,27 @@ export default function ToolsPage() {
               />
             );
           })}
+          {view === "grid" &&
+            tools.length === data.tools.length &&
+            tools.length === 5 &&
+            facet === "all" &&
+            filter === "all" &&
+            !query.trim() && (
+              <article className="flex min-h-44 flex-col items-start justify-center rounded-xl border border-dashed border-line bg-surface/50 p-4">
+                <h3 className="text-sm font-medium text-ink-2">
+                  More tools coming soon
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-ink-3">
+                  We’re working on more ways to trade and automate.
+                </p>
+                <Link
+                  href={"/support" as Route}
+                  className="mt-3 text-xs font-medium text-ink-2 transition-colors hover:text-ink"
+                >
+                  Request a tool →
+                </Link>
+              </article>
+            )}
         </div>
       )}
       {!plansOff && (filter === "all" || filter === "bundles") && (

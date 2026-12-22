@@ -26,12 +26,14 @@ export function ToolCard({
   headerExtra,
   badgeExtra,
   actions,
+  muted = false,
 }: {
   tool: FxnodTool;
   view?: ToolCardView;
   headerExtra?: ReactNode;
   badgeExtra?: ReactNode;
   actions: ReactNode;
+  muted?: boolean;
 }) {
   const list = view === "list";
 
@@ -40,6 +42,7 @@ export function ToolCard({
       className={cn(
         "workspace-card min-w-0 rounded-xl border border-line bg-surface p-4 transition-colors hover:border-line-2 hover:bg-surface-2",
         list ? "flex flex-col gap-3 sm:flex-row sm:items-center" : "flex flex-col",
+        muted && "opacity-75",
       )}
     >
       <div className={cn("min-w-0", list ? "flex-1" : "mb-3")}>
