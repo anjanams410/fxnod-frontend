@@ -9,7 +9,7 @@ import { cn } from "@/lib/cn";
 import { LogOut } from "lucide-react";
 import { useAuthStore } from "@/stores/authStore";
 import { useGetWalletBalance } from "@/services/api/endpoints/wallet/wallet";
-import { fmtUSD } from "@/lib/format";
+import { accountBalanceText } from "@/components/deriv/balancePresentation";
 
 interface NavItem {
   key: string;
@@ -35,7 +35,6 @@ export function Sidebar({
   const drawerRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const { data: walletData } = useGetWalletBalance();
-  const balance = Number(walletData?.balance || 0);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -252,7 +251,7 @@ export function Sidebar({
                 <span className="flex-1">{item.label}</span>
                 {item.key === "wallet" && (
                   <span className="text-[11px] tabular-nums text-ink-3">
-                    {fmtUSD(balance)}
+                    {walletData ? accountBalanceText(walletData) : "—"}
                   </span>
                 )}
               </Link>

@@ -40,7 +40,7 @@ export default function HomePage() {
           </div>
           <Link
             href="/tools"
-            className="min-h-11 px-3 sm:px-4 rounded-lg border border-line text-xs sm:text-sm text-ink flex items-center justify-center shrink-0 hover:bg-surface-2"
+            className="flex min-h-11 shrink-0 items-center justify-center rounded-lg bg-action px-3 text-xs font-semibold text-action-ink transition-colors hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action sm:px-4 sm:text-sm"
           >
             <span className="sm:hidden">Explore</span><span className="hidden sm:inline">Explore tools</span>
           </Link>
