@@ -1,42 +1,124 @@
+"use client";
+
 import Link from "next/link";
 import type { Route } from "next";
 import { COMPANY_LEGAL_NAME } from "@/lib/site";
+import { useAuthStore } from "@/stores/authStore";
 
-/**
- * The footer of the public reading pages (guides, blog, about, risk warning).
- *
- * It carries two things every public page of a trading product owes its
- * reader: the risk line, and the statement that FXNOD is not the broker. It
- * also links the public pages to each other, which is how a crawler that
- * lands on one guide finds the rest.
- */
-
-const LINKS: { label: string; href: string }[] = [
-  { label: "Guides", href: "/guides" },
-  { label: "Blog", href: "/blog" },
-  { label: "Partner programme", href: "/partner" },
-  { label: "About", href: "/about" },
-  { label: "Risk warning", href: "/risk-disclosure" },
-  { label: "Terms", href: "/terms" },
-  { label: "Privacy", href: "/privacy" },
+const PRODUCT_LINKS: { label: string; href: Route }[] = [
+  { label: "Trade Pilot", href: "/guides/dtrader-manual-trading" as Route },
+  { label: "Bot Forge", href: "/guides/build-a-deriv-bot-with-dbot" as Route },
+  { label: "Auto Hub", href: "/guides/auto-hub-ready-made-bots" as Route },
 ];
 
-export function PublicFooter() {
+const COMPANY_LINKS: { label: string; href: Route }[] = [
+  { label: "About", href: "/about" as Route },
+  { label: "Guides", href: "/guides" as Route },
+  { label: "Blog", href: "/blog" as Route },
+  { label: "Partner programme", href: "/partner" as Route },
+];
+
+const LEGAL_LINKS: { label: string; href: Route }[] = [
+  { label: "Risk warning", href: "/risk-disclosure" as Route },
+  { label: "Terms", href: "/terms" as Route },
+  { label: "Privacy", href: "/privacy" as Route },
+];
+
+interface PublicFooterProps {
+  theme?: "dark" | "light";
+}
+
+export function PublicFooter({ theme = "dark" }: PublicFooterProps) {
+  const status = useAuthStore((state) => state.status);
+  const isLight = theme === "light";
+
   return (
-    <footer className="border-t border-line px-5 sm:px-8 lg:px-12 py-10 mt-20">
-      <div className="max-w-6xl mx-auto">
-        <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-zinc-400 mb-6">
-          {LINKS.map((link) => (
-            <Link key={link.href} href={link.href as Route} className="hover:text-white transition">
-              {link.label}
-            </Link>
-          ))}
-        </nav>
-        <p className="text-[11px] text-zinc-600 leading-relaxed max-w-3xl">
-          &copy; {new Date().getFullYear()} FXNOD, operated by {COMPANY_LEGAL_NAME}. Trading involves risk and you can lose your entire stake. FXNOD is an
-          independent product and is not affiliated with Deriv, Bybit or Binance.
+    <footer className="border-t border-line px-5 py-12 sm:px-8 lg:px-10">
+      <div className="mx-auto max-w-[1280px]">
+        <div className="grid grid-cols-2 gap-8 md:grid-cols-[1.5fr_1fr_1fr_1fr]">
+          <div className="col-span-2 md:col-span-1">
+            <img
+              src="/assets/fxnod-logo.png"
+              alt="FXNOD"
+              className="h-7 w-auto"
+              width="84"
+              height="28"
+              style={isLight ? { filter: "brightness(0) saturate(100%)" } : undefined}
+            />
+            <p className="mt-4 max-w-xs text-[13px] leading-6 text-ink-3">
+              Trading terminal for Deriv accounts. Bybit and Binance are planned for the future.
+            </p>
+          </div>
+
+          <FooterLinkGroup title="Product" links={PRODUCT_LINKS} />
+          <FooterLinkGroup title="Company" links={COMPANY_LINKS} />
+
+          <div>
+            <p className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">
+              Account &amp; legal
+            </p>
+            <ul className="space-y-2.5 text-sm text-ink-2">
+              {status === "authenticated" ? (
+                <li>
+                  <Link href={"/home" as Route} className="hover:text-ink">
+                    Dashboard
+                  </Link>
+                </li>
+              ) : (
+                <>
+                  <li>
+                    <Link href={"/auth/register" as Route} className="hover:text-ink">
+                      Sign up
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href={"/auth/login" as Route} className="hover:text-ink">
+                      Log in
+                    </Link>
+                  </li>
+                </>
+              )}
+              {LEGAL_LINKS.map((link) => (
+                <li key={link.href}>
+                  <Link href={link.href} className="hover:text-ink">
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+
+        <p className="mt-10 border-t border-line pt-6 text-[11px] leading-5 text-ink-3">
+          © {new Date().getFullYear()} FXNOD, operated by {COMPANY_LEGAL_NAME}. Trading involves risk and you can lose your
+          entire stake. FXNOD is an independent product and is not affiliated with Deriv, Bybit or Binance.
         </p>
       </div>
     </footer>
+  );
+}
+
+function FooterLinkGroup({
+  title,
+  links,
+}: {
+  title: string;
+  links: { label: string; href: Route }[];
+}) {
+  return (
+    <div>
+      <p className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">
+        {title}
+      </p>
+      <ul className="space-y-2.5 text-sm text-ink-2">
+        {links.map((link) => (
+          <li key={link.href}>
+            <Link href={link.href} className="hover:text-ink">
+              {link.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

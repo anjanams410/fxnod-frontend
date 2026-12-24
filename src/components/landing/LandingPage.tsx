@@ -11,15 +11,14 @@ import {
   ChartCandlestick,
   Check,
   ChevronDown,
-  Menu,
   ShieldCheck,
   WalletCards,
-  X,
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useAuthStore } from "@/stores/authStore";
 import { HOME_FAQ } from "@/content/homeFaq";
-import { COMPANY_LEGAL_NAME } from "@/lib/site";
+import { PublicHeader } from "@/components/layout/PublicHeader";
+import { PublicFooter } from "@/components/layout/PublicFooter";
 
 export interface LandingGuide {
   slug: string;
@@ -57,7 +56,6 @@ const tools = [
 ] as const;
 
 export function LandingPage({ guides }: { guides: LandingGuide[] }) {
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const status = useAuthStore((s) => s.status);
   const { resolvedTheme } = useTheme();
@@ -65,13 +63,6 @@ export function LandingPage({ guides }: { guides: LandingGuide[] }) {
   const isDark = resolvedTheme !== "light";
 
   useEffect(() => setMounted(true), []);
-
-  useEffect(() => {
-    document.body.style.overflow = isMobileMenuOpen ? "hidden" : "";
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [isMobileMenuOpen]);
 
   return (
     <div
@@ -85,155 +76,7 @@ export function LandingPage({ guides }: { guides: LandingGuide[] }) {
         Skip to content
       </a>
 
-      <div className="fixed left-0 right-0 top-[var(--maintenance-banner-height,0px)] z-50 border-b border-line/80 bg-bg/90 backdrop-blur-xl">
-        <header className="mx-auto flex h-16 max-w-[1280px] items-center justify-between px-5 sm:px-8 lg:px-10">
-          <Link href="/" aria-label="FXNOD home" className="shrink-0">
-            <img
-              src="/assets/fxnod-logo.png"
-              alt="FXNOD"
-              className="h-7 w-auto"
-              width="84"
-              height="28"
-              style={!isDark ? { filter: "brightness(0) saturate(100%)" } : undefined}
-            />
-          </Link>
-
-          <nav
-            aria-label="Primary"
-            className="hidden items-center gap-7 md:flex"
-          >
-            {[
-              ["Product", "#product"],
-              ["Venues", "#venues"],
-              ["Access", "#access"],
-            ].map(([label, href]) => (
-              <a
-                key={label}
-                href={href}
-                className="text-sm text-ink-2 transition-colors hover:text-ink"
-              >
-                {label}
-              </a>
-            ))}
-            <Link
-              href={"/guides" as Route}
-              className="text-sm text-ink-2 transition-colors hover:text-ink"
-            >
-              Guides
-            </Link>
-            <Link
-              href={"/blog" as Route}
-              className="text-sm text-ink-2 transition-colors hover:text-ink"
-            >
-              Blog
-            </Link>
-          </nav>
-
-          <div className="flex items-center gap-2">
-            {status === "authenticated" ? (
-              <Link
-                href={"/home" as Route}
-                className="hidden h-10 items-center rounded-md bg-accent px-4 text-sm font-semibold text-[#07131A] transition-colors hover:bg-[#91EDDE] md:inline-flex"
-              >
-                Dashboard
-              </Link>
-            ) : (
-              <>
-                <Link
-                  href={"/auth/login" as Route}
-                  className="hidden h-10 items-center rounded-md px-3 text-sm font-medium text-ink-2 transition-colors hover:text-ink md:inline-flex"
-                >
-                  Log in
-                </Link>
-                <Link
-                  href={"/auth/register" as Route}
-                  className="hidden h-10 items-center rounded-md bg-accent px-4 text-sm font-semibold text-[#07131A] transition-colors hover:bg-[#91EDDE] md:inline-flex"
-                >
-                  Get started
-                </Link>
-              </>
-            )}
-            <button
-              type="button"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-md text-ink-2 hover:bg-surface hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:hidden"
-              aria-label={isMobileMenuOpen ? "Close menu" : "Open menu"}
-              aria-expanded={isMobileMenuOpen}
-              aria-controls="mobile-navigation"
-              onClick={() => setIsMobileMenuOpen((open) => !open)}
-            >
-              {isMobileMenuOpen ? (
-                <X className="h-5 w-5" />
-              ) : (
-                <Menu className="h-5 w-5" />
-              )}
-            </button>
-          </div>
-        </header>
-
-        {isMobileMenuOpen && (
-          <nav
-            id="mobile-navigation"
-            aria-label="Mobile"
-            className="border-t border-line bg-bg px-5 py-5 md:hidden"
-          >
-            <div className="mx-auto flex max-w-[1280px] flex-col">
-              {[
-                ["Product", "#product"],
-                ["Venues", "#venues"],
-                ["Access", "#access"],
-              ].map(([label, href]) => (
-                <a
-                  key={label}
-                  href={href}
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className="border-b border-line py-3 text-base text-ink-2"
-                >
-                  {label}
-                </a>
-              ))}
-              <Link
-                href={"/guides" as Route}
-                onClick={() => setIsMobileMenuOpen(false)}
-                className="border-b border-line py-3 text-base text-ink-2"
-              >
-                Guides
-              </Link>
-              <Link
-                href={"/blog" as Route}
-                onClick={() => setIsMobileMenuOpen(false)}
-                className="border-b border-line py-3 text-base text-ink-2"
-              >
-                Blog
-              </Link>
-              <div className="mt-5 grid grid-cols-2 gap-3">
-                {status === "authenticated" ? (
-                  <Link
-                    href={"/home" as Route}
-                    className="col-span-2 inline-flex h-12 items-center justify-center rounded-md bg-accent text-sm font-semibold text-[#07131A]"
-                  >
-                    Go to Dashboard
-                  </Link>
-                ) : (
-                  <>
-                    <Link
-                      href={"/auth/login" as Route}
-                      className="inline-flex h-12 items-center justify-center rounded-md border border-line text-sm font-medium"
-                    >
-                      Log in
-                    </Link>
-                    <Link
-                      href={"/auth/register" as Route}
-                      className="inline-flex h-12 items-center justify-center rounded-md bg-accent text-sm font-semibold text-[#07131A]"
-                    >
-                      Get started
-                    </Link>
-                  </>
-                )}
-              </div>
-            </div>
-          </nav>
-        )}
-      </div>
+      <PublicHeader variant="landing" />
 
       <main id="main">
         <section className="relative px-5 pb-16 pt-32 sm:px-8 sm:pb-20 sm:pt-40 lg:px-10 lg:pb-24">
@@ -568,141 +411,7 @@ export function LandingPage({ guides }: { guides: LandingGuide[] }) {
         </section>
       </main>
 
-      <footer className="border-t border-line px-5 py-12 sm:px-8 lg:px-10">
-        <div className="mx-auto max-w-[1280px]">
-          <div className="grid grid-cols-2 gap-8 md:grid-cols-[1.5fr_1fr_1fr_1fr]">
-            <div className="col-span-2 md:col-span-1">
-              <img
-                src="/assets/fxnod-logo.png"
-                alt="FXNOD"
-                className="h-7 w-auto"
-                width="84"
-                height="28"
-                style={!isDark ? { filter: "brightness(0) saturate(100%)" } : undefined}
-              />
-              <p className="mt-4 max-w-xs text-[13px] leading-6 text-ink-3">
-                Trading terminal for Deriv accounts. Bybit and Binance are
-                planned for the future.
-              </p>
-            </div>
-            <div>
-              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">
-                Product
-              </p>
-              <ul className="space-y-2.5 text-sm text-ink-2">
-                <li>
-                  <Link
-                    href={"/guides/dtrader-manual-trading" as Route}
-                    className="hover:text-ink"
-                  >
-                    Trade Pilot
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    href={"/guides/build-a-deriv-bot-with-dbot" as Route}
-                    className="hover:text-ink"
-                  >
-                    Bot Forge
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    href={"/guides/auto-hub-ready-made-bots" as Route}
-                    className="hover:text-ink"
-                  >
-                    Auto Hub
-                  </Link>
-                </li>
-              </ul>
-            </div>
-            <div>
-              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">
-                Company
-              </p>
-              <ul className="space-y-2.5 text-sm text-ink-2">
-                <li>
-                  <Link href={"/about" as Route} className="hover:text-ink">
-                    About
-                  </Link>
-                </li>
-                <li>
-                  <Link href={"/guides" as Route} className="hover:text-ink">
-                    Guides
-                  </Link>
-                </li>
-                <li>
-                  <Link href={"/blog" as Route} className="hover:text-ink">
-                    Blog
-                  </Link>
-                </li>
-                <li>
-                  <Link href={"/partner" as Route} className="hover:text-ink">
-                    Partner programme
-                  </Link>
-                </li>
-              </ul>
-            </div>
-            <div>
-              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">
-                Account & legal
-              </p>
-              <ul className="space-y-2.5 text-sm text-ink-2">
-                {status === "authenticated" ? (
-                  <li>
-                    <Link href={"/home" as Route} className="hover:text-ink">
-                      Dashboard
-                    </Link>
-                  </li>
-                ) : (
-                  <>
-                    <li>
-                      <Link
-                        href={"/auth/register" as Route}
-                        className="hover:text-ink"
-                      >
-                        Sign up
-                      </Link>
-                    </li>
-                    <li>
-                      <Link
-                        href={"/auth/login" as Route}
-                        className="hover:text-ink"
-                      >
-                        Log in
-                      </Link>
-                    </li>
-                  </>
-                )}
-                <li>
-                  <Link
-                    href={"/risk-disclosure" as Route}
-                    className="hover:text-ink"
-                  >
-                    Risk warning
-                  </Link>
-                </li>
-                <li>
-                  <Link href={"/terms" as Route} className="hover:text-ink">
-                    Terms
-                  </Link>
-                </li>
-                <li>
-                  <Link href={"/privacy" as Route} className="hover:text-ink">
-                    Privacy
-                  </Link>
-                </li>
-              </ul>
-            </div>
-          </div>
-          <p className="mt-10 border-t border-line pt-6 text-[11px] leading-5 text-ink-3">
-            © {new Date().getFullYear()} FXNOD, operated by {COMPANY_LEGAL_NAME}
-            . Trading involves risk and you can lose your entire stake. FXNOD is
-            an independent product and is not affiliated with Deriv, Bybit or
-            Binance.
-          </p>
-        </div>
-      </footer>
+      <PublicFooter theme={isDark ? "dark" : "light"} />
     </div>
   );
 }

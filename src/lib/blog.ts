@@ -14,7 +14,7 @@ export interface BlogPost {
   title: string;
   slug: string;
   excerpt: string;
-  /** HTML, sanitised by the API on write and again on read. */
+  /** Markdown source authored in the admin console. */
   content: string;
   cover_image: string | null;
   status: string;
