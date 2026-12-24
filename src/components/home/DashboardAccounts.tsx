@@ -44,14 +44,17 @@ export function DashboardAccounts() {
       {deriv.isLoading || (deriv.linked && query.isPending) ? (
         <p className="mt-5 text-sm text-ink-3">Loading account balances…</p>
       ) : accounts.length === 0 ? (
-        <div className="mt-5 rounded-xl bg-surface-2 p-4 text-sm text-ink-2">
-          Connect your Deriv account to see real and demo balances.{" "}
-          <Link href="/venues" className="underline underline-offset-2">
-            Manage connections
+        <div className="mt-5 flex items-center justify-between gap-4 rounded-xl bg-surface-2 p-4 text-sm text-ink-2">
+          <span>Connect your Deriv account to see real and demo balances.</span>
+          <Link
+            href="/venues"
+            className="inline-flex min-h-10 shrink-0 items-center rounded-lg border border-action-line bg-surface px-3 text-xs font-medium text-ink transition-colors hover:border-action hover:bg-surface-2"
+          >
+            + Connect Deriv account
           </Link>
         </div>
       ) : (
-        <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-3 mt-3">
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
           {accounts.slice(0, 4).map((account) => (
             <article
               key={account.deriv_account_id}

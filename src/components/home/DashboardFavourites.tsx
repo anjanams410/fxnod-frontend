@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import type { Route } from "next";
-import { Star, ArrowRight } from "lucide-react";
+import { Star, ArrowRight, Bot } from "lucide-react";
 import { useBotFavourites } from "@/hooks/useBotFavourites";
 import { useListAutoHubBots } from "@/services/api/endpoints/auto-hub/auto-hub";
 import { contractLabel } from "@/components/autohub/catalogue";
@@ -39,10 +39,19 @@ export function DashboardFavourites() {
       ) : !favourites.ready || catalogue.isPending ? (
         <p className="mt-4 text-sm text-ink-3">Loading saved bots…</p>
       ) : bots.length === 0 ? (
-        <p className="mt-4 text-sm text-ink-3">
-          Star a bot in Auto Hub to keep it here. Your favourites follow your
-          account across devices.
-        </p>
+        <div className="mt-4 flex flex-col items-center justify-center rounded-lg border border-dashed border-line bg-surface-2/50 px-4 py-6 text-center">
+          <Bot size={20} className="text-ink-3" aria-hidden />
+          <p className="mt-2 text-sm text-ink-2">
+            Star a bot in Auto Hub to keep it here. Your favourites follow your
+            account across devices.
+          </p>
+          <Link
+            href="/autohub"
+            className="mt-2 text-xs font-medium text-ink hover:underline"
+          >
+            Browse Auto Hub →
+          </Link>
+        </div>
       ) : (
         <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-3 mt-4">
           {bots.slice(0, 4).map((bot) => (

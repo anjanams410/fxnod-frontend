@@ -8,6 +8,7 @@ import {
   getGetWalletTransactionsQueryKey,
   useGetWalletTransactions,
 } from "@/services/api/endpoints/wallet/wallet";
+import { Wallet } from "lucide-react";
 import { RunningNow } from "./RunningNow";
 
 function formatDate(dateStr: string) {
@@ -57,7 +58,16 @@ export function DashboardActivity() {
           ) : isError ? (
             <p className="text-sm text-negative">Failed to load activity.</p>
           ) : transactions.length === 0 ? (
-            <p className="text-sm text-ink-3">No recent activity.</p>
+            <div className="flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-line bg-surface-2/50 px-3 py-5 text-center">
+              <Wallet size={19} className="text-ink-3" aria-hidden />
+              <p className="mt-2 text-sm text-ink-2">No recent activity.</p>
+              <Link
+                href={"/wallet" as Route}
+                className="mt-2 text-xs font-medium text-ink hover:underline"
+              >
+                Top up wallet →
+              </Link>
+            </div>
           ) : (
             transactions.map((tx) => {
               const amount = tx.amount.replace(/^[-+]/, "");

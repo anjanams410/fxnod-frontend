@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -9,7 +9,8 @@ import { cn } from "@/lib/cn";
 import { LogOut } from "lucide-react";
 import { useAuthStore } from "@/stores/authStore";
 import { useGetWalletBalance } from "@/services/api/endpoints/wallet/wallet";
-import { fmtUSD } from "@/lib/format";
+import { accountBalanceText } from "@/components/deriv/balancePresentation";
+import { LogoutConfirmationModal } from "@/components/layout/LogoutConfirmationModal";
 
 interface NavItem {
   key: string;
@@ -32,10 +33,23 @@ export function Sidebar({
   const pathname = usePathname() || "";
   const router = useRouter();
   const logout = useAuthStore((state) => state.logout);
+  const [isLogoutConfirmationOpen, setIsLogoutConfirmationOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const drawerRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const { data: walletData } = useGetWalletBalance();
-  const balance = Number(walletData?.balance || 0);
+
+  const handleLogout = async () => {
+    try {
+      setIsLoggingOut(true);
+      await logout();
+    } finally {
+      setIsLoggingOut(false);
+      setIsLogoutConfirmationOpen(false);
+      onClose?.();
+      router.push("/");
+    }
+  };
 
   useEffect(() => {
     if (!isOpen) return;
@@ -177,7 +191,7 @@ export function Sidebar({
         aria-modal={isOpen ? true : undefined}
         aria-label={isOpen ? "Navigation menu" : undefined}
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex h-[100dvh] w-[min(18rem,86vw)] flex-col border-r border-line bg-surface pt-safe pb-safe transition-transform duration-200 ease-out lg:visible lg:pointer-events-auto lg:w-56 lg:translate-x-0 lg:sticky lg:top-0",
+          "fixed inset-y-0 left-0 z-50 flex h-[100dvh] w-[min(18rem,86vw)] flex-col border-r border-line bg-surface pt-safe pb-safe transition-transform duration-200 ease-out lg:visible lg:pointer-events-auto lg:w-60 lg:translate-x-0 lg:sticky lg:top-0",
           isOpen ? "visible translate-x-0" : "invisible pointer-events-none -translate-x-full"
         )}
       >
@@ -221,7 +235,7 @@ export function Sidebar({
                   <span className="absolute left-0 top-2 bottom-2 w-[2px] bg-ink rounded-r" />
                 )}
                 {item.icon(isActive)}
-                {item.label}
+                <span className="whitespace-nowrap">{item.label}</span>
               </Link>
             );
           })}
@@ -249,10 +263,12 @@ export function Sidebar({
                   <span className="absolute left-0 top-2 bottom-2 w-[2px] bg-ink rounded-r" />
                 )}
                 {item.icon(isActive)}
-                <span className="flex-1">{item.label}</span>
+                <span className="flex-1 whitespace-nowrap">{item.label}</span>
                 {item.key === "wallet" && (
                   <span className="text-[11px] tabular-nums text-ink-3">
-                    {fmtUSD(balance)}
+                    {walletData
+                      ? accountBalanceText({ ...walletData, currency: "USDT" })
+                      : "—"}
                   </span>
                 )}
               </Link>
@@ -277,8 +293,7 @@ export function Sidebar({
           <button
             type="button"
             onClick={() => {
-              onClose?.();
-              void logout().finally(() => router.push("/"));
+              setIsLogoutConfirmationOpen(true);
             }}
             className="mt-1 flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-ink-2 hover:bg-surface-2 hover:text-ink"
           >
@@ -287,6 +302,12 @@ export function Sidebar({
           </button>
         </div>
       </aside>
+      <LogoutConfirmationModal
+        isOpen={isLogoutConfirmationOpen}
+        isPending={isLoggingOut}
+        onClose={() => setIsLogoutConfirmationOpen(false)}
+        onConfirm={handleLogout}
+      />
     </>
   );
 }

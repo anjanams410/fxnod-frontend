@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
+import { ArrowRight, FileText, TrendingUp } from "lucide-react";
+import Link from "next/link";
+import type { Route } from "next";
 import { StatCard } from "@/components/partner/StatCard";
 import { cn } from "@/lib/cn";
 import { isZero, levelMeaning, levelName, memberName, money, monthName, productName, shortDate } from "@/lib/partner";
@@ -19,7 +22,7 @@ const STATUS_LABEL: Record<CommissionStatus, string> = {
 };
 
 const SELECT_CLASS =
-  "h-10 min-w-0 rounded-lg border border-line bg-bg px-3 text-sm text-ink outline-none focus:border-ink-3";
+  "h-10 min-w-0 rounded-lg border border-line bg-bg px-3 pr-8 text-sm text-ink outline-none focus:border-ink-3";
 
 interface Filters {
   status: CommissionStatus | "";
@@ -64,11 +67,11 @@ export default function PartnerEarningsPage() {
   return (
     <section data-view="partner-earnings" className="space-y-5 p-4 lg:p-6">
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <StatCard label="Pending" value={money(earnings?.total.accrued, currency)} note="Earned and not yet paid" />
-        <StatCard label="Paid" value={money(earnings?.total.settled, currency)} note="To your FXNOD wallet" />
+        <StatCard label="Pending" value={walletMoney(earnings?.total.accrued)} note="Earned and not yet paid" />
+        <StatCard label="Paid" value={walletMoney(earnings?.total.settled)} note="To your FXNOD wallet" />
         <StatCard
           label="In review"
-          value={money(earnings?.total.pending_review, currency)}
+          value={walletMoney(earnings?.total.pending_review)}
           note="Part of pending, checked before it is paid"
         />
         <StatCard
@@ -88,7 +91,18 @@ export default function PartnerEarningsPage() {
         ) : earningsQuery.isError ? (
           <p className="px-5 py-6 text-center text-sm text-negative">Your earnings could not be loaded.</p>
         ) : !earnings?.matrix.length ? (
-          <p className="px-5 py-6 text-center text-sm text-ink-3">Nothing earned yet.</p>
+          <div className="flex flex-col items-center px-5 py-8 text-center">
+            <span className="mb-3 grid h-10 w-10 place-items-center rounded-full bg-surface-2 text-ink-3">
+              <TrendingUp size={18} aria-hidden="true" />
+            </span>
+            <p className="text-sm text-ink-2">Nothing earned yet.</p>
+            <Link
+              href={"/partner/dashboard/rules" as Route}
+              className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-action transition-colors hover:text-ink"
+            >
+              View rates &amp; rules <ArrowRight size={13} aria-hidden="true" />
+            </Link>
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[520px] text-sm">
@@ -148,7 +162,11 @@ export default function PartnerEarningsPage() {
           <div className="flex items-center justify-between gap-3">
             <h2 className="font-display text-sm font-semibold text-ink">Commission history</h2>
             {filtered && (
-              <button type="button" onClick={() => change(NO_FILTERS)} className="text-xs text-ink-2 hover:text-ink">
+              <button
+                type="button"
+                onClick={() => change(NO_FILTERS)}
+                className="text-xs font-medium text-action transition-colors hover:text-ink"
+              >
                 Clear filters
               </button>
             )}
@@ -187,13 +205,23 @@ export default function PartnerEarningsPage() {
                 <option key={level} value={level}>{levelName(level)}</option>
               ))}
             </select>
-            <input
-              type="month"
-              aria-label="Month"
-              value={filters.period}
-              onChange={(event) => change({ period: event.target.value })}
-              className={SELECT_CLASS}
-            />
+            <div className="relative min-w-0">
+              <input
+                type="month"
+                aria-label="Filter by date"
+                value={filters.period}
+                onChange={(event) => change({ period: event.target.value })}
+                className={cn(SELECT_CLASS, "w-full", !filters.period && "text-transparent")}
+              />
+              {!filters.period && (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-ink-3"
+                >
+                  Filter by date
+                </span>
+              )}
+            </div>
           </div>
         </header>
 
@@ -202,9 +230,21 @@ export default function PartnerEarningsPage() {
         ) : historyQuery.isError ? (
           <p className="px-5 py-6 text-center text-sm text-negative">The history could not be loaded.</p>
         ) : !history?.items.length ? (
-          <p className="px-5 py-6 text-center text-sm text-ink-3">
-            {filtered ? "No commission matches these filters." : "No commission yet."}
-          </p>
+          filtered ? (
+            <p className="px-5 py-6 text-center text-sm text-ink-3">
+              No commission matches these filters.
+            </p>
+          ) : (
+            <div className="flex flex-col items-center px-5 py-8 text-center">
+              <span className="mb-3 grid h-10 w-10 place-items-center rounded-full bg-surface-2 text-ink-3">
+                <FileText size={18} aria-hidden="true" />
+              </span>
+              <p className="text-sm text-ink-2">No commission yet.</p>
+              <p className="mt-1 max-w-md text-xs leading-relaxed text-ink-3">
+                Commissions appear here as soon as your team trades on real accounts.
+              </p>
+            </div>
+          )
         ) : (
           <ul className={cn("divide-y divide-line", historyQuery.isPlaceholderData && "opacity-60")}>
             {history.items.map((entry) => (
@@ -241,6 +281,11 @@ export default function PartnerEarningsPage() {
       </article>
     </section>
   );
+}
+
+function walletMoney(value: string | undefined) {
+  const formatted = money(value, "USDT");
+  return formatted === "—" ? formatted : `${formatted} USDT`;
 }
 
 function Amounts({ pending, paid, currency }: { pending?: string; paid?: string; currency: string }) {

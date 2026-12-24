@@ -5,7 +5,7 @@ import type { Route } from "next";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, Clock3, Package, ReceiptText } from "lucide-react";
-import { ToolMark } from "@/components/tools/ToolCard";
+import { ActiveBadge, ToolMark } from "@/components/tools/ToolCard";
 import { PlanDialog } from "@/components/tools/PlanDialog";
 import { useCommerce, useToolActivation } from "@/hooks/useCommerce";
 import {
@@ -14,8 +14,32 @@ import {
   money,
   plansAreOff,
   type CommerceTool,
+  type Receipt,
 } from "@/services/commerce";
 import { useAuthStore } from "@/stores/authStore";
+
+const TOOL_DISPLAY_NAMES: Record<string, string> = {
+  dtrader: "Trade Pilot",
+  dbot: "Bot Forge",
+  autohub: "Auto Hub",
+  "bybit-flow": "Bybit Flow",
+  "binance-grid": "Binance Grid",
+};
+
+function receiptLabel(order: Receipt, tools: CommerceTool[]) {
+  const toolNames = Array.from(
+    new Set(
+      order.snapshot.tiers.flatMap((tier) => {
+        const tool = tools.find((item) => item.id === tier.tool_id);
+        const name = TOOL_DISPLAY_NAMES[tier.tool_id] ?? tool?.name;
+        return name ? [name] : [];
+      }),
+    ),
+  );
+  return toolNames.length
+    ? `${order.snapshot.offer.name} — ${toolNames.join(", ")}`
+    : order.snapshot.offer.name;
+}
 
 export default function SubscriptionsPage() {
   const { data, isLoading, isError, refetch } = useCommerce();
@@ -49,7 +73,7 @@ export default function SubscriptionsPage() {
   const active = data.tools.filter((t) => t.access.active);
   const owned = data.tools.filter((t) => t.access.owned);
   return (
-    <section className="mx-auto max-w-7xl space-y-5 p-4 lg:p-6">
+    <section className="p-4 lg:p-6 space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-xl font-semibold sm:text-2xl">Active tools & plans</h1>
@@ -70,7 +94,7 @@ export default function SubscriptionsPage() {
       <div className="grid grid-cols-3 gap-3">
         {[
           ["Active tools", active.length],
-          ["Paid plans", owned.length],
+          ["Active plans", owned.length],
           [
             "Lifetime plans",
             // Open access has no end date either, but nobody bought it.
@@ -96,7 +120,7 @@ export default function SubscriptionsPage() {
           {error}
         </p>
       )}
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         {data.tools
           .filter((t) => t.access.active || t.access.owned)
           .map((tool) => (
@@ -115,15 +139,11 @@ export default function SubscriptionsPage() {
                     {tool.access.renewal_due ? " · Access expired" : ""}
                   </p>
                 </div>
-                <span
-                  className={
-                    tool.access.active
-                      ? "text-xs text-positive"
-                      : "text-xs text-ink-3"
-                  }
-                >
-                  {tool.access.active ? "Active" : "Inactive"}
-                </span>
+                {tool.access.active ? (
+                  <ActiveBadge />
+                ) : (
+                  <span className="text-xs text-ink-3">Inactive</span>
+                )}
               </div>
               <p className="mt-5 flex items-center gap-2 text-xs text-ink-2">
                 <Clock3 className="h-4 w-4" />
@@ -143,7 +163,13 @@ export default function SubscriptionsPage() {
                     href={tool.href as Route}
                     className="flex h-10 flex-1 items-center justify-center rounded-xl bg-action px-4 text-sm font-medium text-action-ink"
                   >
-                    Open tool
+                    {tool.id === "dtrader"
+                      ? "Open Trader →"
+                      : tool.id === "dbot"
+                        ? "Open Bot Builder →"
+                        : tool.id === "autohub"
+                          ? "Open Auto Hub →"
+                          : "Open tool"}
                   </Link>
                 )}
                 {!plansOff && (
@@ -179,7 +205,7 @@ export default function SubscriptionsPage() {
                       }
                     }
                   }}
-                  className="rounded-xl border border-line px-4 py-2 text-sm text-ink-3"
+                  className="rounded-xl border border-line bg-transparent px-4 py-2 text-sm text-ink-3 transition-colors hover:border-red-500/30 hover:bg-red-500/5 hover:text-red-300 disabled:opacity-50"
                 >
                   {tool.access.active ? "Deactivate" : "Activate"}
                 </button>
@@ -223,7 +249,7 @@ export default function SubscriptionsPage() {
               >
                 <div>
                   <p className="text-sm font-medium">
-                    {order.snapshot.offer.name}
+                    {receiptLabel(order, data.tools)}
                   </p>
                   <p className="mt-1 text-xs text-ink-3">
                     {new Date(order.created_at).toLocaleDateString()} · Receipt{" "}

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { Route } from "next";
+import { ArrowRight, Check, Copy, Share2, TrendingUp, Users } from "lucide-react";
 import { toast } from "sonner";
 import { StatCard } from "@/components/partner/StatCard";
 import { isZero, levelName, memberName, money, pendingExplanation, productName, shortDate } from "@/lib/partner";
@@ -26,14 +27,17 @@ export default function PartnerOverviewPage() {
 
   const earnings = earningsQuery.data;
   const currency = earnings?.currency ?? "USD";
+  const walletMoney = (value: string | undefined) => {
+    const formatted = money(value, "USDT");
+    return formatted === "—" ? formatted : `${formatted} USDT`;
+  };
   const team = partnersQuery.data;
 
   const [copied, setCopied] = useState(false);
   const [origin, setOrigin] = useState("");
-  const [canShare, setCanShare] = useState(false);
+  const [shareMenuOpen, setShareMenuOpen] = useState(false);
   useEffect(() => {
     setOrigin(window.location.origin);
-    setCanShare(typeof navigator.share === "function");
   }, []);
   const link = codeMutation.data?.code ? `${origin}/auth/register?ref=${codeMutation.data.code}` : "";
 
@@ -43,6 +47,7 @@ export default function PartnerOverviewPage() {
       await navigator.clipboard.writeText(link);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
+      setShareMenuOpen(false);
       toast.success("Invite link copied");
     } catch {
       toast.error("Could not copy. Select the link and copy it manually.");
@@ -51,25 +56,35 @@ export default function PartnerOverviewPage() {
 
   async function share() {
     if (!link) return;
+    if (typeof navigator.share !== "function") {
+      setShareMenuOpen((open) => !open);
+      return;
+    }
     try {
       await navigator.share({ title: "FXNOD", text: "Trade on Deriv with FXNOD tools.", url: link });
-    } catch {
-      // Closing the share sheet rejects the promise; there is nothing to report.
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      setShareMenuOpen(true);
+      toast.error("Could not open sharing. Choose another option.");
     }
   }
+
+  const shareText = "Trade on Deriv with FXNOD tools.";
+  const encodedLink = encodeURIComponent(link);
+  const encodedShareText = encodeURIComponent(shareText);
 
   return (
     <section data-view="partners" className="space-y-5 p-4 lg:p-6">
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard
           label="Pending"
-          value={money(earnings?.total.accrued, currency)}
+          value={walletMoney(earnings?.total.accrued)}
           note="Earned and not yet paid"
         />
-        <StatCard label="Paid" value={money(earnings?.total.settled, currency)} note="To your FXNOD wallet" />
+        <StatCard label="Paid" value={walletMoney(earnings?.total.settled)} note="To your FXNOD wallet" />
         <StatCard label="Team" value={team ? String(team.total) : "—"} note="People under your link" />
         <StatCard
-          label="Earning"
+          label="Active earners"
           value={team ? String(team.earning_count) : "—"}
           note="Team members who earned you something"
         />
@@ -92,24 +107,74 @@ export default function PartnerOverviewPage() {
             onFocus={(event) => event.currentTarget.select()}
             className="h-10 w-full min-w-0 flex-1 rounded-lg border border-line bg-bg px-3 text-sm text-ink-2 outline-none"
           />
-          <div className="flex w-full gap-3 sm:w-auto">
+          <div className="relative flex w-full gap-3 sm:w-auto">
             <button
               type="button"
               onClick={copy}
               disabled={!link}
-              className="h-10 flex-1 rounded-lg bg-action px-6 text-sm font-medium text-action-ink transition-opacity hover:opacity-90 disabled:opacity-50 sm:flex-none"
+              className={`flex h-10 flex-1 items-center justify-center gap-2 rounded-lg px-6 text-sm font-medium transition-colors disabled:opacity-50 sm:flex-none ${
+                copied
+                  ? "bg-positive text-white"
+                  : "bg-action text-action-ink hover:opacity-90"
+              }`}
             >
-              {copied ? "Copied" : "Copy"}
+              {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
+              {copied ? "Copied!" : "Copy"}
             </button>
-            {canShare && (
-              <button
-                type="button"
-                onClick={share}
-                disabled={!link}
-                className="h-10 flex-1 rounded-lg border border-line px-6 text-sm font-medium text-ink transition-colors hover:bg-surface-2 disabled:opacity-50 sm:flex-none"
+            <button
+              type="button"
+              onClick={() => void share()}
+              disabled={!link}
+              aria-expanded={shareMenuOpen}
+              aria-controls="partner-share-options"
+              className="flex h-10 flex-1 items-center justify-center gap-2 rounded-lg border border-line px-6 text-sm font-medium text-ink transition-colors hover:bg-surface-2 disabled:opacity-50 sm:flex-none"
+            >
+              <Share2 size={15} aria-hidden="true" />
+              Share
+            </button>
+            {shareMenuOpen && (
+              <div
+                id="partner-share-options"
+                role="group"
+                aria-label="Share invite link"
+                className="absolute right-0 top-full z-30 mt-2 w-52 rounded-xl border border-line bg-surface p-2 shadow-xl"
               >
-                Share
-              </button>
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(`${shareText} ${link}`)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setShareMenuOpen(false)}
+                  className="block rounded-lg px-3 py-2 text-sm text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink"
+                >
+                  WhatsApp
+                </a>
+                <a
+                  href={`https://t.me/share/url?url=${encodedLink}&text=${encodedShareText}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setShareMenuOpen(false)}
+                  className="block rounded-lg px-3 py-2 text-sm text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink"
+                >
+                  Telegram
+                </a>
+                <a
+                  href={`https://twitter.com/intent/tweet?text=${encodedShareText}&url=${encodedLink}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setShareMenuOpen(false)}
+                  className="block rounded-lg px-3 py-2 text-sm text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink"
+                >
+                  X
+                </a>
+                <button
+                  type="button"
+                  onClick={() => void copy()}
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink"
+                >
+                  <Copy size={14} aria-hidden="true" />
+                  Copy link
+                </button>
+              </div>
             )}
           </div>
         </div>
@@ -132,9 +197,20 @@ export default function PartnerOverviewPage() {
           ) : earningsQuery.isError ? (
             <p className="px-5 py-6 text-center text-sm text-negative">Your earnings could not be loaded.</p>
           ) : !earnings?.by_source.length ? (
-            <p className="px-5 py-6 text-center text-sm text-ink-3">
-              Nothing earned yet. It appears here once someone on your team trades.
-            </p>
+            <div className="flex flex-col items-center px-5 py-6 text-center">
+              <span className="mb-3 grid h-10 w-10 place-items-center rounded-full bg-surface-2 text-ink-3">
+                <TrendingUp size={18} aria-hidden="true" />
+              </span>
+              <p className="text-sm text-ink-2">
+                Earnings will appear here when someone on your team makes an eligible trade.
+              </p>
+              <Link
+                href={"/partner/dashboard/rules" as Route}
+                className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-action hover:text-ink"
+              >
+                View rates &amp; rules <ArrowRight size={13} aria-hidden="true" />
+              </Link>
+            </div>
           ) : (
             <ul className="divide-y divide-line">
               {earnings.by_source.map((source) => (
@@ -167,9 +243,21 @@ export default function PartnerOverviewPage() {
           ) : partnersQuery.isError ? (
             <p className="px-5 py-6 text-center text-sm text-negative">Your team could not be loaded.</p>
           ) : !team?.items.length ? (
-            <p className="px-5 py-6 text-center text-sm text-ink-3">
-              Nobody has joined through your link yet.
-            </p>
+            <div className="flex flex-col items-center px-5 py-6 text-center">
+              <span className="mb-3 grid h-10 w-10 place-items-center rounded-full bg-surface-2 text-ink-3">
+                <Users size={18} aria-hidden="true" />
+              </span>
+              <p className="text-sm text-ink-2">Nobody has joined through your link yet.</p>
+              <button
+                type="button"
+                onClick={() => void copy()}
+                disabled={!link}
+                className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-action transition-colors hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
+                {copied ? "Copied!" : "Copy invite link"}
+              </button>
+            </div>
           ) : (
             <ul className="divide-y divide-line">
               {/* The server sorts by what each person has earned, so the first rows are the top ones. */}
@@ -195,26 +283,28 @@ export default function PartnerOverviewPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <article className="rounded-2xl border border-line bg-surface p-5">
+        <article className="flex h-full flex-col rounded-2xl border border-line bg-surface p-5">
           <p className="mb-2 text-[11px] uppercase tracking-[0.14em] text-ink-3">01</p>
           <h3 className="mb-2 font-medium text-ink">Share your link</h3>
-          <p className="text-sm leading-relaxed text-ink-2">
-            New traders register on FXNOD through it and connect their Deriv account.
+          <p className="flex-1 text-sm leading-relaxed text-ink-2">
+            Friends register through your link and connect their Deriv account.
           </p>
         </article>
-        <article className="rounded-2xl border border-line bg-surface p-5">
+        <article className="flex h-full flex-col rounded-2xl border border-line bg-surface p-5">
           <p className="mb-2 text-[11px] uppercase tracking-[0.14em] text-ink-3">02</p>
           <h3 className="mb-2 font-medium text-ink">They run a bot</h3>
-          <p className="text-sm leading-relaxed text-ink-2">
-            You earn a share of what FXNOD earns on their Bot Forge and Auto Hub trades on a real account. Demo
-            trades and Trade Pilot earn nothing.
+          <p className="flex-1 text-sm leading-relaxed text-ink-2">
+            Earn from eligible Bot Forge and Auto Hub trades on real accounts.
+          </p>
+          <p className="mt-4 border-t border-line pt-3 text-xs leading-relaxed text-ink-3">
+            Demo trades and Trade Pilot earn nothing.
           </p>
         </article>
-        <article className="rounded-2xl border border-line bg-surface p-5">
+        <article className="flex h-full flex-col rounded-2xl border border-line bg-surface p-5">
           <p className="mb-2 text-[11px] uppercase tracking-[0.14em] text-ink-3">03</p>
           <h3 className="mb-2 font-medium text-ink">Paid to your wallet</h3>
-          <p className="text-sm leading-relaxed text-ink-2">
-            Each month is paid after the broker settles it, in proportion to what the broker pays.
+          <p className="flex-1 text-sm leading-relaxed text-ink-2">
+            Commissions are paid monthly after the broker settles your earnings.
           </p>
         </article>
       </div>
