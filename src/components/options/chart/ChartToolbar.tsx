@@ -129,7 +129,7 @@ export function ChartToolbar({
   };
 
   return (
-    <div className="flex flex-row items-center gap-1 rounded-lg border border-slate-200 bg-white p-1 shadow-xl dark:border-gray-700 dark:bg-[#151924] lg:flex-col lg:px-1.5 lg:py-2">
+    <div className="flex flex-row items-center gap-0.5 rounded-lg border border-slate-200/80 bg-white/85 p-1 shadow-xl backdrop-blur-[8px] dark:border-white/10 dark:bg-[#151924]/80 lg:flex-col lg:px-1 lg:py-1.5">
       {/* 1 — Chart types (with interval badge) */}
       <button
         type="button"
@@ -302,10 +302,10 @@ function ToolbarButton({
       title={label}
       onClick={onClick}
       className={cn(
-        "grid h-8 w-8 place-items-center rounded-md transition-colors coarse:h-10 coarse:w-10",
+        "grid h-7 w-7 place-items-center rounded-md transition-colors coarse:h-10 coarse:w-10",
         active
-          ? "bg-slate-200 text-slate-900 dark:bg-gray-700 dark:text-white"
-          : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-white",
+          ? "bg-slate-200/90 text-slate-900 dark:bg-white/15 dark:text-white"
+          : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 dark:text-gray-300 dark:hover:bg-white/10 dark:hover:text-white",
       )}
     >
       {children}

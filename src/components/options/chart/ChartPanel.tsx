@@ -170,9 +170,9 @@ export function ChartPanel({
           )}
         </div>
 
-        {/* Chart toolbar — a column at the bottom-left on desktop; on a phone a
-            row at the top-right, where it does not cover half the chart height */}
-        <div className="pointer-events-none absolute right-3 top-3 z-[60] flex flex-col items-center gap-1 lg:bottom-16 lg:left-4 lg:right-auto lg:top-auto">
+        {/* Chart toolbar — a compact column hugged close to the left edge on desktop;
+            on a phone a row at the top-right */}
+        <div className="pointer-events-none absolute right-3 top-3 z-[60] flex flex-col items-center gap-1 lg:bottom-14 lg:left-2 lg:right-auto lg:top-auto">
           <div className="pointer-events-auto max-w-full">
             <ChartToolbar
               symbol={marketId}

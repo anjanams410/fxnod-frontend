@@ -37,7 +37,7 @@ export default function PartnerNetworkPage() {
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Team" value={team ? String(team.total) : "—"} note="People under your link" />
         <StatCard
-          label="Earning"
+          label="Active earners"
           value={team ? String(team.earning_count) : "—"}
           note="Members who earned you something"
         />

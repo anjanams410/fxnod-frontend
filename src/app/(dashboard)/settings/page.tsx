@@ -7,18 +7,43 @@ import { useTheme } from "next-themes";
 import { useAuthStore } from "@/stores/authStore";
 import { ThemePicker } from "@/components/settings/ThemePicker";
 import { UpdateEmailModal } from "@/components/settings/UpdateEmailModal";
+import { LogoutConfirmationModal } from "@/components/layout/LogoutConfirmationModal";
 import { NewPasswordForm } from "@/components/auth/NewPasswordForm";
-import { useUpdateMe, useGetClientRecord, useCreateClientRecord, useUpdatePassword, useCloseAccount, useRequestAccountClosure } from "@/services/api/endpoints/users/users";
-import { useSetupEmail2FA, useVerifyEmail2FASetup, useDisableEmail2FA, useRequestDisableEmail2FA } from "@/services/api/endpoints/auth/auth";
+import {
+  useUpdateMe,
+  useGetClientRecord,
+  useCreateClientRecord,
+  useUpdatePassword,
+  useCloseAccount,
+  useRequestAccountClosure,
+} from "@/services/api/endpoints/users/users";
+import {
+  useSetupEmail2FA,
+  useVerifyEmail2FASetup,
+  useDisableEmail2FA,
+  useRequestDisableEmail2FA,
+} from "@/services/api/endpoints/auth/auth";
 import { parseApiError } from "@/lib/apiError";
-import { useCreateTicket, useListMyTickets } from "@/services/api/endpoints/tickets/tickets";
+import {
+  useCreateTicket,
+  useListMyTickets,
+} from "@/services/api/endpoints/tickets/tickets";
 import { TicketTopic, TicketStatus } from "@/services/api/model";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { cn } from "@/lib/cn";
 
-type SettingsPane = "hub" | "personal" | "password" | "email" | "2fa" | "close" | "theme" | "language" | "ticket";
+type SettingsPane =
+  | "hub"
+  | "personal"
+  | "password"
+  | "email"
+  | "2fa"
+  | "close"
+  | "theme"
+  | "language"
+  | "ticket";
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -26,7 +51,9 @@ export default function SettingsPage() {
   const [mounted, setMounted] = useState(false);
   const { user, logout, bootstrap, setUser } = useAuthStore();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  
+  const [isLogoutConfirmationOpen, setIsLogoutConfirmationOpen] = useState(false);
+  const [isClientIdCopied, setIsClientIdCopied] = useState(false);
+
   const [activePane, setActivePane] = useState<SettingsPane>("hub");
 
   const [isUpdateEmailModalOpen, setIsUpdateEmailModalOpen] = useState(false);
@@ -40,26 +67,33 @@ export default function SettingsPage() {
   const [closeCode, setCloseCode] = useState("");
   const [closeReason, setCloseReason] = useState("");
 
-  const { mutate: requestClosure, isPending: isRequestingClosure } = useRequestAccountClosure({
-    mutation: {
-      onSuccess: () => {
-        setCloseCodeSent(true);
-        toast.success("We emailed you a confirmation code.");
+  const { mutate: requestClosure, isPending: isRequestingClosure } =
+    useRequestAccountClosure({
+      mutation: {
+        onSuccess: () => {
+          setCloseCodeSent(true);
+          toast.success("We emailed you a confirmation code.");
+        },
+        onError: (err) =>
+          toast.error(
+            parseApiError(err, "Could not start account closure").message,
+          ),
       },
-      onError: (err) => toast.error(parseApiError(err, "Could not start account closure").message),
-    }
-  });
+    });
 
-  const { mutate: closeAccount, isPending: isClosingAccount } = useCloseAccount({
-    mutation: {
-      onSuccess: () => {
-        toast.success("Account closed successfully");
-        logout();
-        router.push("/auth/login");
+  const { mutate: closeAccount, isPending: isClosingAccount } = useCloseAccount(
+    {
+      mutation: {
+        onSuccess: () => {
+          toast.success("Account closed successfully");
+          logout();
+          router.push("/auth/login");
+        },
+        onError: (err) =>
+          toast.error(parseApiError(err, "Failed to close account").message),
       },
-      onError: (err) => toast.error(parseApiError(err, "Failed to close account").message),
-    }
-  });
+    },
+  );
 
   const handleCloseAccount = () => {
     if (!closeCodeSent) {
@@ -70,7 +104,9 @@ export default function SettingsPage() {
       toast.error("Enter the code from your email.");
       return;
     }
-    closeAccount({ data: { code: closeCode.trim(), reason: closeReason.trim() || null } });
+    closeAccount({
+      data: { code: closeCode.trim(), reason: closeReason.trim() || null },
+    });
   };
 
   // Phone number
@@ -91,7 +127,11 @@ export default function SettingsPage() {
       onError: (err) => {
         if (isAxiosError(err) && err.response?.data?.detail) {
           const detail = err.response.data.detail;
-          toast.error(typeof detail === "string" ? detail : "Failed to update phone number");
+          toast.error(
+            typeof detail === "string"
+              ? detail
+              : "Failed to update phone number",
+          );
         } else {
           toast.error("Failed to update phone number");
         }
@@ -110,37 +150,43 @@ export default function SettingsPage() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [currentPasswordError, setCurrentPasswordError] = useState("");
 
-  const { mutate: changePassword, isPending: isUpdatingPassword } = useUpdatePassword({
-    mutation: {
-      onSuccess: () => {
-        toast.success("Password updated successfully");
-        setCurrentPassword("");
-        setCurrentPasswordError("");
-        setActivePane("hub");
-      },
-      onError: (err) => {
-        if (isAxiosError(err) && err.response?.data?.detail) {
-          const detail = err.response.data.detail;
-          if (typeof detail === "string" && detail.toLowerCase().includes("incorrect")) {
-            setCurrentPasswordError(detail);
+  const { mutate: changePassword, isPending: isUpdatingPassword } =
+    useUpdatePassword({
+      mutation: {
+        onSuccess: () => {
+          toast.success("Password updated successfully");
+          setCurrentPassword("");
+          setCurrentPasswordError("");
+          setActivePane("hub");
+        },
+        onError: (err) => {
+          if (isAxiosError(err) && err.response?.data?.detail) {
+            const detail = err.response.data.detail;
+            if (
+              typeof detail === "string" &&
+              detail.toLowerCase().includes("incorrect")
+            ) {
+              setCurrentPasswordError(detail);
+            } else {
+              toast.error(detail);
+            }
           } else {
-            toast.error(detail);
+            toast.error("Failed to update password");
           }
-        } else {
-          toast.error("Failed to update password");
-        }
-      }
-    }
-  });
+        },
+      },
+    });
 
   const handleUpdatePassword = (newPassword: string) => {
     setCurrentPasswordError("");
-    
+
     if (!currentPassword) {
       setCurrentPasswordError("Please enter your current password");
       return;
     }
-    changePassword({ data: { current_password: currentPassword, new_password: newPassword } });
+    changePassword({
+      data: { current_password: currentPassword, new_password: newPassword },
+    });
   };
 
   // Client Profile Forms
@@ -151,21 +197,30 @@ export default function SettingsPage() {
   const [streetAddress, setStreetAddress] = useState("");
   const [city, setCity] = useState("");
   const [postalCode, setPostalCode] = useState("");
+  const [isProfileConfirmationOpen, setIsProfileConfirmationOpen] =
+    useState(false);
 
-  const { data: clientRecord, isLoading: isLoadingProfile, refetch: refetchProfile } = useGetClientRecord();
-  const { mutate: createProfile, isPending: isSavingProfile } = useCreateClientRecord({
-    mutation: {
-      onSuccess: () => {
-        toast.success("Profile saved successfully");
-        refetchProfile();
+  const {
+    data: clientRecord,
+    isLoading: isLoadingProfile,
+    refetch: refetchProfile,
+  } = useGetClientRecord();
+  const { mutate: createProfile, isPending: isSavingProfile } =
+    useCreateClientRecord({
+      mutation: {
+        onSuccess: () => {
+          toast.success("Profile saved successfully");
+          refetchProfile();
+        },
+        onError: (err) => {
+          const detail = (err as any).response?.data?.detail;
+          const msg = Array.isArray(detail)
+            ? detail.map((e: any) => e.msg).join(", ")
+            : detail || "Failed to save profile";
+          toast.error("Error: " + msg);
+        },
       },
-      onError: (err) => {
-        const detail = (err as any).response?.data?.detail;
-        const msg = Array.isArray(detail) ? detail.map((e: any) => e.msg).join(', ') : detail || "Failed to save profile";
-        toast.error("Error: " + msg);
-      }
-    }
-  });
+    });
 
   // 2FA State
   const [twoFAOTP, setTwoFAOTP] = useState("");
@@ -178,26 +233,27 @@ export default function SettingsPage() {
         toast.success("Check your email for the 6-digit setup code.");
       },
       onError: () => toast.error("Failed to start 2FA setup"),
-    }
+    },
   });
 
-  const { mutate: verify2FA, isPending: isVerifying2FA } = useVerifyEmail2FASetup({
-    mutation: {
-      onSuccess: () => {
-        setUser({ is_email_2fa_enabled: true });
-        setIsTwoFASetupStarted(false);
-        setTwoFAOTP("");
-        toast.success("Two-factor authentication enabled.");
+  const { mutate: verify2FA, isPending: isVerifying2FA } =
+    useVerifyEmail2FASetup({
+      mutation: {
+        onSuccess: () => {
+          setUser({ is_email_2fa_enabled: true });
+          setIsTwoFASetupStarted(false);
+          setTwoFAOTP("");
+          toast.success("Two-factor authentication enabled.");
+        },
+        onError: (err) => {
+          if (isAxiosError(err) && (err.response?.data as any)?.detail) {
+            toast.error(String((err.response?.data as any).detail));
+          } else {
+            toast.error("Invalid code. Please try again.");
+          }
+        },
       },
-      onError: (err) => {
-        if (isAxiosError(err) && (err.response?.data as any)?.detail) {
-          toast.error(String((err.response?.data as any).detail));
-        } else {
-          toast.error("Invalid code. Please try again.");
-        }
-      }
-    }
-  });
+    });
 
   // Turning 2FA off needs a code from the email it protects: the session
   // alone must never be enough to remove a second factor.
@@ -210,15 +266,17 @@ export default function SettingsPage() {
     setDisableCode("");
   };
 
-  const { mutate: requestDisable2FA, isPending: isRequestingDisable } = useRequestDisableEmail2FA({
-    mutation: {
-      onSuccess: () => {
-        setDisableCodeSent(true);
-        toast.success("We emailed you a confirmation code.");
+  const { mutate: requestDisable2FA, isPending: isRequestingDisable } =
+    useRequestDisableEmail2FA({
+      mutation: {
+        onSuccess: () => {
+          setDisableCodeSent(true);
+          toast.success("We emailed you a confirmation code.");
+        },
+        onError: (err) =>
+          toast.error(parseApiError(err, "Could not send a code").message),
       },
-      onError: (err) => toast.error(parseApiError(err, "Could not send a code").message),
-    }
-  });
+    });
 
   const { mutate: disable2FA, isPending: isDisabling2FA } = useDisableEmail2FA({
     mutation: {
@@ -230,8 +288,9 @@ export default function SettingsPage() {
         toast.success("Two-factor authentication disabled.");
       },
       // The modal stays open so a mistyped code can be corrected.
-      onError: (err) => toast.error(parseApiError(err, "Failed to disable 2FA").message),
-    }
+      onError: (err) =>
+        toast.error(parseApiError(err, "Failed to disable 2FA").message),
+    },
   });
 
   const handleConfirmDisable2FA = () => {
@@ -263,26 +322,34 @@ export default function SettingsPage() {
   };
 
   // Ticket Form
-  const [ticketTopic, setTicketTopic] = useState<TicketTopic>(TicketTopic.GENERAL);
+  const [ticketTopic, setTicketTopic] = useState<TicketTopic>(
+    TicketTopic.GENERAL,
+  );
   const [ticketSubject, setTicketSubject] = useState("");
   const [ticketMessage, setTicketMessage] = useState("");
 
-  const { data: tickets, refetch: refetchTickets, isLoading: isLoadingTickets } = useListMyTickets();
-  const { mutate: createTicket, isPending: isCreatingTicket } = useCreateTicket({
-    mutation: {
-      onSuccess: () => {
-        setTicketSubject("");
-        setTicketMessage("");
-        setTicketTopic(TicketTopic.GENERAL);
-        refetchTickets();
-        toast.success("Ticket submitted successfully");
+  const {
+    data: tickets,
+    refetch: refetchTickets,
+    isLoading: isLoadingTickets,
+  } = useListMyTickets();
+  const { mutate: createTicket, isPending: isCreatingTicket } = useCreateTicket(
+    {
+      mutation: {
+        onSuccess: () => {
+          setTicketSubject("");
+          setTicketMessage("");
+          setTicketTopic(TicketTopic.GENERAL);
+          refetchTickets();
+          toast.success("Ticket submitted successfully");
+        },
+        onError: (err) => {
+          console.error(err);
+          toast.error("Failed to submit ticket");
+        },
       },
-      onError: (err) => {
-        console.error(err);
-        toast.error("Failed to submit ticket");
-      }
-    }
-  });
+    },
+  );
 
   const handleCreateTicket = () => {
     if (!ticketSubject.trim() || !ticketMessage.trim()) {
@@ -294,7 +361,7 @@ export default function SettingsPage() {
         topic: ticketTopic,
         subject: ticketSubject,
         message: ticketMessage,
-      }
+      },
     });
   };
 
@@ -322,15 +389,29 @@ export default function SettingsPage() {
       await logout();
     } finally {
       setIsLoggingOut(false);
+      setIsLogoutConfirmationOpen(false);
       router.push("/");
     }
   };
 
   const handleSaveProfile = () => {
-    if (!firstName.trim() || !lastName.trim() || !dateOfBirth || !country || !streetAddress.trim() || !city.trim() || !postalCode.trim()) {
+    if (
+      !firstName.trim() ||
+      !lastName.trim() ||
+      !dateOfBirth ||
+      !country ||
+      !streetAddress.trim() ||
+      !city.trim() ||
+      !postalCode.trim()
+    ) {
       toast.error("Please fill in all personal and address fields.");
       return;
     }
+    setIsProfileConfirmationOpen(true);
+  };
+
+  const handleConfirmSaveProfile = () => {
+    setIsProfileConfirmationOpen(false);
     if (phone.trim() && phone.trim() !== (user?.phone ?? "")) {
       savePhone({ data: { phone: phone.trim() } });
     }
@@ -343,24 +424,32 @@ export default function SettingsPage() {
         street_address: streetAddress.trim(),
         city: city.trim(),
         postal_code: postalCode.trim(),
-      }
+      },
     });
   };
 
   const stubFeature = () => toast("Feature coming soon");
 
-  const copyClientId = () => {
+  const copyClientId = async () => {
     const id = user?.id || "N/A";
     if (id === "N/A") {
       toast.error("Client ID not available");
       return;
     }
-    navigator.clipboard.writeText(id).then(() => toast.success("Client ID copied"));
+    try {
+      await navigator.clipboard.writeText(id);
+      setIsClientIdCopied(true);
+      window.setTimeout(() => setIsClientIdCopied(false), 1800);
+    } catch {
+      toast.error("Could not copy client ID");
+    }
   };
 
   if (!mounted) return null;
 
-  const displayId = user?.id ? `${user.id.slice(0, 4)}....${user.id.slice(-4)}` : "N/A";
+  const displayId = user?.id
+    ? `${user.id.slice(0, 4)}....${user.id.slice(-4)}`
+    : "N/A";
 
   return (
     <section className="p-4 lg:p-6 space-y-5 max-w-[1440px] mx-auto w-full">
@@ -368,7 +457,11 @@ export default function SettingsPage() {
         <div className="space-y-6">
           <article className="settings-hero relative overflow-hidden rounded-2xl border border-line px-5 py-6 sm:px-6 sm:py-7 flex items-center gap-4">
             <div className="h-14 w-14 rounded-full border border-white/15 bg-ink/40 flex items-center justify-center p-2.5 shrink-0">
-              <img src="/assets/fxnod-mark.png" alt="" className="w-full h-full object-contain" />
+              <img
+                src="/assets/fxnod-mark.png"
+                alt=""
+                className="w-full h-full object-contain"
+              />
             </div>
             <div className="min-w-0">
               <h2 className="font-display text-lg sm:text-xl font-semibold tracking-tight truncate text-white">
@@ -378,129 +471,460 @@ export default function SettingsPage() {
                 type="button"
                 className="mt-2 inline-flex items-center gap-2 h-7 px-2.5 rounded-full border border-white/15 bg-ink/30 text-[11px] text-ink-3 hover:text-white"
                 onClick={copyClientId}
-                aria-label="Copy client ID"
+                aria-label={
+                  isClientIdCopied ? "Client ID copied" : "Copy client ID"
+                }
               >
                 <span className="tabular">{displayId}</span>
-                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M8 8V6.5A1.5 1.5 0 019.5 5h8A1.5 1.5 0 0119 6.5v8a1.5 1.5 0 01-1.5 1.5H16M5 9.5A1.5 1.5 0 016.5 8h8A1.5 1.5 0 0116 9.5v8a1.5 1.5 0 01-1.5 1.5h-8A1.5 1.5 0 015 17.5v-8z"/></svg>
+                {isClientIdCopied ? (
+                  <>
+                    <span className="text-emerald-400">Copied!</span>
+                    <svg
+                      className="w-3.5 h-3.5 text-emerald-400"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="m5 12 4 4L19 6"
+                      />
+                    </svg>
+                  </>
+                ) : (
+                  <svg
+                    className="w-3.5 h-3.5"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M8 8V6.5A1.5 1.5 0 019.5 5h8A1.5 1.5 0 0119 6.5v8a1.5 1.5 0 01-1.5 1.5H16M5 9.5A1.5 1.5 0 016.5 8h8A1.5 1.5 0 0116 9.5v8a1.5 1.5 0 01-1.5 1.5h-8A1.5 1.5 0 015 17.5v-8z"
+                    />
+                  </svg>
+                )}
               </button>
             </div>
+            <button
+              type="button"
+              className="ml-auto shrink-0 rounded-lg border border-white/15 bg-white/[0.03] px-3.5 py-2 text-xs font-medium text-ink-2 transition-colors hover:border-white/25 hover:bg-white/[0.07] hover:text-white"
+              onClick={() => setActivePane("personal")}
+            >
+              Edit profile
+            </button>
           </article>
 
           <div className="lg:columns-2 lg:gap-4">
             <div className="break-inside-avoid mb-6">
-              <p className="px-1 mb-2 text-xs font-medium text-ink-3">About you</p>
+              <p className="px-1 mb-2 text-xs font-medium text-ink-3">
+                About you
+              </p>
               <div className="bg-panel border border-line rounded-2xl overflow-hidden">
-                <button type="button" className="settings-row w-full flex items-center gap-3 px-4 py-3.5 text-left" onClick={() => setActivePane("personal")}>
-                  <svg className="w-5 h-5 text-ink-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.7"><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.5 20.118a7.5 7.5 0 0115 0"/></svg>
+                <button
+                  type="button"
+                  className="settings-row w-full flex items-center gap-3 px-4 py-3.5 text-left"
+                  onClick={() => setActivePane("personal")}
+                >
+                  <svg
+                    className="w-5 h-5 text-ink-3 shrink-0"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.5 20.118a7.5 7.5 0 0115 0"
+                    />
+                  </svg>
                   <span className="flex-1 min-w-0">
-                    <span className="block text-sm font-medium">Personal details & address</span>
+                    <span className="block text-sm font-medium">
+                      Personal details & address
+                    </span>
                     <span className="block text-xs text-ink-3 mt-0.5 truncate">
-                      {user?.full_name ? `${user.full_name}${user.phone ? ` • ${user.phone}` : ""}` : "Name, phone, date of birth & address"}
+                      {user?.full_name
+                        ? `${user.full_name}${user.phone ? ` • ${user.phone}` : ""}`
+                        : "Name, phone, date of birth & address"}
                     </span>
                   </span>
-                  <svg className="w-4 h-4 text-ink-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7"/></svg>
+                  <svg
+                    className="w-4 h-4 text-ink-3 shrink-0"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M9 5l7 7-7 7"
+                    />
+                  </svg>
                 </button>
               </div>
             </div>
 
             <div className="break-inside-avoid mb-6">
-              <p className="px-1 mb-2 text-xs font-medium text-ink-3">Security</p>
+              <p className="px-1 mb-2 text-xs font-medium text-ink-3">
+                Security
+              </p>
               <div className="bg-panel border border-line rounded-2xl overflow-hidden">
-                <button type="button" className="settings-row w-full flex items-center gap-3 px-4 py-3 text-left" onClick={() => setActivePane("password")}>
-                  <svg className="w-5 h-5 text-ink-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.7"><path strokeLinecap="round" strokeLinejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/></svg>
+                <button
+                  type="button"
+                  className="settings-row w-full flex items-center gap-3 px-4 py-3 text-left"
+                  onClick={() => setActivePane("password")}
+                >
+                  <svg
+                    className="w-5 h-5 text-ink-3 shrink-0"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"
+                    />
+                  </svg>
                   <span className="flex-1 text-sm">Change password</span>
-                  <svg className="w-4 h-4 text-ink-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7"/></svg>
+                  <svg
+                    className="w-4 h-4 text-ink-3 shrink-0"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M9 5l7 7-7 7"
+                    />
+                  </svg>
                 </button>
-                <button type="button" className="settings-row w-full flex items-center gap-3 px-4 py-3 text-left border-t border-line" onClick={() => { setIsUpdateEmailModalOpen(true); }}>
-                  <svg className="w-5 h-5 text-ink-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.7"><path strokeLinecap="round" strokeLinejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75"/></svg>
+                <button
+                  type="button"
+                  className="settings-row w-full flex items-center gap-3 px-4 py-3 text-left border-t border-line"
+                  onClick={() => {
+                    setIsUpdateEmailModalOpen(true);
+                  }}
+                >
+                  <svg
+                    className="w-5 h-5 text-ink-3 shrink-0"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75"
+                    />
+                  </svg>
                   <span className="flex-1 min-w-0">
                     <span className="block text-sm">Change email address</span>
-                    <span className="block text-xs text-ink-3 mt-0.5 truncate">{user?.email || ""}</span>
+                    <span className="block text-xs text-ink-3 mt-0.5 truncate">
+                      {user?.email || ""}
+                    </span>
                   </span>
-                  <svg className="w-4 h-4 text-ink-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7"/></svg>
+                  <svg
+                    className="w-4 h-4 text-ink-3 shrink-0"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M9 5l7 7-7 7"
+                    />
+                  </svg>
                 </button>
-                <button type="button" className="settings-row w-full flex items-center gap-3 px-4 py-3 text-left border-t border-line" onClick={() => setActivePane("2fa")}>
-                  <svg className="w-5 h-5 text-ink-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.7"><path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/></svg>
+                <button
+                  type="button"
+                  className="settings-row w-full flex items-center gap-3 px-4 py-3 text-left border-t border-line"
+                  onClick={() => setActivePane("2fa")}
+                >
+                  <svg
+                    className="w-5 h-5 text-ink-3 shrink-0"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"
+                    />
+                  </svg>
                   <span className="flex-1 min-w-0">
-                    <span className="block text-sm">Two-factor authentication</span>
-                    <span className="block text-xs text-ink-3 mt-0.5">{user?.is_email_2fa_enabled ? "On" : "Off"}</span>
+                    <span className="block text-sm">
+                      Two-factor authentication
+                    </span>
+                    {user?.is_email_2fa_enabled ? (
+                      <span className="mt-0.5 block text-xs text-ink-3">
+                        On
+                      </span>
+                    ) : (
+                      <span className="mt-1 inline-flex items-center rounded-full border border-amber-400/20 bg-amber-400/10 px-2 py-0.5 text-[11px] font-medium text-amber-300">
+                        Off — Recommended
+                      </span>
+                    )}
                   </span>
-                  <svg className="w-4 h-4 text-ink-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7"/></svg>
-                </button>
-                <button type="button" className="settings-row w-full flex items-center gap-3 px-4 py-3 text-left border-t border-line" onClick={() => setActivePane("close")}>
-                  <svg className="w-5 h-5 text-ink-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.7"><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6A2.25 2.25 0 005.25 5.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75"/></svg>
-                  <span className="flex-1 text-sm">Close account</span>
-                  <svg className="w-4 h-4 text-ink-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7"/></svg>
+                  <svg
+                    className="w-4 h-4 text-ink-3 shrink-0"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M9 5l7 7-7 7"
+                    />
+                  </svg>
                 </button>
               </div>
             </div>
 
             <div className="break-inside-avoid mb-6">
-              <p className="px-1 mb-2 text-xs font-medium text-ink-3">Preferences</p>
+              <p className="px-1 mb-2 text-xs font-medium text-ink-3">
+                Preferences
+              </p>
               <div className="bg-panel border border-line rounded-2xl overflow-hidden">
-                <button type="button" className="settings-row w-full flex items-center gap-3 px-4 py-3 text-left" onClick={() => setActivePane("theme")}>
-                  <svg className="w-5 h-5 text-ink-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.7"><path strokeLinecap="round" strokeLinejoin="round" d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z"/></svg>
+                <button
+                  type="button"
+                  className="settings-row w-full flex items-center gap-3 px-4 py-3 text-left"
+                  onClick={() => setActivePane("theme")}
+                >
+                  <svg
+                    className="w-5 h-5 text-ink-3 shrink-0"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z"
+                    />
+                  </svg>
                   <span className="flex-1 min-w-0">
                     <span className="block text-sm">Theme</span>
-                    <span className="block text-xs text-ink-3 mt-0.5 capitalize">{theme}</span>
+                    <span className="block text-xs text-ink-3 mt-0.5 capitalize">
+                      {theme}
+                    </span>
                   </span>
-                  <svg className="w-4 h-4 text-ink-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7"/></svg>
+                  <svg
+                    className="w-4 h-4 text-ink-3 shrink-0"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M9 5l7 7-7 7"
+                    />
+                  </svg>
                 </button>
-                <button type="button" className="settings-row w-full flex items-center gap-3 px-4 py-3 text-left border-t border-line" onClick={() => setActivePane("language")}>
-                  <svg className="w-5 h-5 text-ink-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.7"><path strokeLinecap="round" strokeLinejoin="round" d="M12 21a9.004 9.004 0 008.716-6.747M12 21a9.004 9.004 0 01-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 017.843 4.582M12 3a8.997 8.997 0 00-7.843 4.582m15.686 0A11.953 11.953 0 0112 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0121 12c0 .778-.099 1.533-.284 2.253m0 0A17.919 17.919 0 0112 16.5c-3.162 0-6.133-.815-8.716-2.247m0 0A9.015 9.015 0 013 12c0-1.605.42-3.113 1.157-4.418"/></svg>
+                <button
+                  type="button"
+                  className="settings-row w-full flex items-center gap-3 px-4 py-3 text-left border-t border-line"
+                  onClick={() => setActivePane("language")}
+                >
+                  <svg
+                    className="w-5 h-5 text-ink-3 shrink-0"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M12 21a9.004 9.004 0 008.716-6.747M12 21a9.004 9.004 0 01-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 017.843 4.582M12 3a8.997 8.997 0 00-7.843 4.582m15.686 0A11.953 11.953 0 0112 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0121 12c0 .778-.099 1.533-.284 2.253m0 0A17.919 17.919 0 0112 16.5c-3.162 0-6.133-.815-8.716-2.247m0 0A9.015 9.015 0 013 12c0-1.605.42-3.113 1.157-4.418"
+                    />
+                  </svg>
                   <span className="flex-1 min-w-0">
                     <span className="block text-sm">Language</span>
-                    <span className="block text-xs text-ink-3 mt-0.5">English</span>
+                    <span className="block text-xs text-ink-3 mt-0.5">
+                      English
+                    </span>
                   </span>
-                  <svg className="w-4 h-4 text-ink-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7"/></svg>
+                  <svg
+                    className="w-4 h-4 text-ink-3 shrink-0"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M9 5l7 7-7 7"
+                    />
+                  </svg>
                 </button>
               </div>
             </div>
 
             <div className="break-inside-avoid mb-6">
-              <p className="px-1 mb-2 text-xs font-medium text-ink-3">Support</p>
+              <p className="px-1 mb-2 text-xs font-medium text-ink-3">
+                Support
+              </p>
               <div className="bg-panel border border-line rounded-2xl overflow-hidden">
-                <Link href="/guides" className="settings-row flex items-center gap-3 px-4 py-3">
-                  <svg className="w-5 h-5 text-ink-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.7"><path strokeLinecap="round" strokeLinejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25"/></svg>
+                <Link
+                  href="/guides"
+                  className="settings-row flex items-center gap-3 px-4 py-3"
+                >
+                  <svg
+                    className="w-5 h-5 text-ink-3 shrink-0"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25"
+                    />
+                  </svg>
                   <span className="flex-1 text-sm">Guides</span>
-                  <svg className="w-4 h-4 text-ink-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M7 17L17 7M7 7h10v10"/></svg>
+                  <svg
+                    className="w-4 h-4 text-ink-3 shrink-0"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M7 17L17 7M7 7h10v10"
+                    />
+                  </svg>
                 </Link>
-                <Link href="/support" className="settings-row flex items-center gap-3 px-4 py-3 border-t border-line">
-                  <svg className="w-5 h-5 text-ink-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.7"><path strokeLinecap="round" strokeLinejoin="round" d="M16.5 6v.75m0 3v.75m0 3v.75m0 3V18m-9-5.25h5.25M7.5 15h3M3.375 5.25c-.621 0-1.125.504-1.125 1.125v3.026a2.999 2.999 0 010 5.198v3.026c0 .621.504 1.125 1.125 1.125h17.25c.621 0 1.125-.504 1.125-1.125v-3.026a2.999 2.999 0 010-5.198V6.375c0-.621-.504-1.125-1.125-1.125H3.375z"/></svg>
+                <Link
+                  href="/support"
+                  className="settings-row flex items-center gap-3 px-4 py-3 border-t border-line"
+                >
+                  <svg
+                    className="w-5 h-5 text-ink-3 shrink-0"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M16.5 6v.75m0 3v.75m0 3v.75m0 3V18m-9-5.25h5.25M7.5 15h3M3.375 5.25c-.621 0-1.125.504-1.125 1.125v3.026a2.999 2.999 0 010 5.198v3.026c0 .621.504 1.125 1.125 1.125h17.25c.621 0 1.125-.504 1.125-1.125v-3.026a2.999 2.999 0 010-5.198V6.375c0-.621-.504-1.125-1.125-1.125H3.375z"
+                    />
+                  </svg>
                   <span className="flex-1 min-w-0">
                     <span className="block text-sm">Submit a ticket</span>
-                    <span className="block text-xs text-ink-3 mt-0.5">Wallet, venues, bots, or account</span>
+                    <span className="block text-xs text-ink-3 mt-0.5">
+                      Wallet, venues, bots, or account
+                    </span>
                   </span>
-                  <svg className="w-4 h-4 text-ink-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7"/></svg>
+                  <svg
+                    className="w-4 h-4 text-ink-3 shrink-0"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M9 5l7 7-7 7"
+                    />
+                  </svg>
                 </Link>
               </div>
             </div>
           </div>
 
-          <button type="button" className="h-10 px-5 rounded-lg text-sm font-medium text-negative hover:text-red-300 border border-line" onClick={handleLogout}>Log out</button>
+          <section className="rounded-2xl border border-line bg-panel p-4 sm:p-5">
+            <div className="mb-3">
+              <h3 className="text-sm font-semibold text-red-300">
+                Danger zone
+              </h3>
+              <p className="mt-1 text-xs text-ink-3">
+                Account access and permanent account actions.
+              </p>
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <button
+                type="button"
+                className="h-10 rounded-lg border border-transparent px-4 text-left text-sm font-medium text-red-300 transition-colors hover:border-red-400/30 hover:bg-red-400/[0.06] hover:text-red-200"
+                onClick={() => setActivePane("close")}
+              >
+                Close account
+              </button>
+              <button
+                type="button"
+                className="h-10 rounded-lg border border-line px-4 text-left text-sm font-medium text-ink-2 transition-colors hover:border-white/20 hover:bg-white/[0.04] hover:text-white disabled:opacity-50"
+                onClick={() => setIsLogoutConfirmationOpen(true)}
+                disabled={isLoggingOut}
+              >
+                Log out
+              </button>
+            </div>
+          </section>
         </div>
       )}
 
       {activePane === "personal" && (
         <div className="space-y-4">
-          <button type="button" className="text-sm text-gray-900 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-white" onClick={() => setActivePane("hub")}>← Settings</button>
+          <button
+            type="button"
+            className="text-sm text-gray-900 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-white"
+            onClick={() => setActivePane("hub")}
+          >
+            ← Settings
+          </button>
           <article className="bg-panel border border-line rounded-2xl p-5 sm:p-6 space-y-6">
             <div className="space-y-1">
-              <h3 className="text-base font-semibold text-white">Personal details & address</h3>
+              <h3 className="text-base font-semibold text-white">
+                Personal details & address
+              </h3>
               <p className="text-sm text-ink-3 leading-relaxed">
-                These details sit on your FXNOD client record — used for wallet payouts and venue transfer.{" "}
-                <strong className="text-zinc-200">Once saved, client identity and address details cannot be modified.</strong>
+                These details sit on your FXNOD client record — used for wallet
+                payouts and venue transfer.
               </p>
             </div>
 
             {/* Section 1: Personal & Contact info */}
             <div className="space-y-4 pt-2 border-t border-line/60">
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-3">Personal & Contact Info</h4>
-              
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-3">
+                Personal & Contact Info
+              </h4>
+
               <div className="grid sm:grid-cols-2 gap-4">
                 <label className="block">
-                  <span className="text-xs text-ink-3">First name</span>
+                  <span className="text-xs text-ink-3">
+                    First name{" "}
+                    <span className="text-amber-300" aria-hidden="true">
+                      *
+                    </span>
+                  </span>
                   <input
+                    required
                     disabled={!!clientRecord}
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
@@ -509,8 +933,14 @@ export default function SettingsPage() {
                   />
                 </label>
                 <label className="block">
-                  <span className="text-xs text-ink-3">Last name</span>
+                  <span className="text-xs text-ink-3">
+                    Last name{" "}
+                    <span className="text-amber-300" aria-hidden="true">
+                      *
+                    </span>
+                  </span>
                   <input
+                    required
                     disabled={!!clientRecord}
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
@@ -522,7 +952,9 @@ export default function SettingsPage() {
 
               <div>
                 <label className="block">
-                  <span className="text-xs text-ink-3">Phone number</span>
+                  <span className="text-xs text-ink-3">
+                    Phone number <span className="text-ink-3">(optional)</span>
+                  </span>
                   <div className="mt-1.5 flex gap-2">
                     <input
                       type="tel"
@@ -534,7 +966,11 @@ export default function SettingsPage() {
                     {!!clientRecord && (
                       <button
                         type="button"
-                        disabled={isSavingPhone || !phone.trim() || phone.trim() === (user?.phone ?? "")}
+                        disabled={
+                          isSavingPhone ||
+                          !phone.trim() ||
+                          phone.trim() === (user?.phone ?? "")
+                        }
                         onClick={handleSavePhone}
                         className="shrink-0 h-10 px-4 rounded-lg bg-white text-black hover:bg-zinc-200 text-xs font-medium disabled:opacity-40 transition-colors"
                       >
@@ -542,15 +978,23 @@ export default function SettingsPage() {
                       </button>
                     )}
                   </div>
-                  <span className="block mt-1 text-xs text-ink-3">Include your country code (e.g. +94, +1, +44)</span>
+                  <span className="block mt-1 text-xs text-ink-3">
+                    Include your country code (e.g. +94, +1, +44)
+                  </span>
                 </label>
               </div>
 
               <div className="grid sm:grid-cols-2 gap-4">
                 <label className="block">
-                  <span className="text-xs text-ink-3">Date of birth</span>
+                  <span className="text-xs text-ink-3">
+                    Date of birth{" "}
+                    <span className="text-amber-300" aria-hidden="true">
+                      *
+                    </span>
+                  </span>
                   <input
                     type="date"
+                    required
                     disabled={!!clientRecord}
                     value={dateOfBirth}
                     onChange={(e) => setDateOfBirth(e.target.value)}
@@ -558,17 +1002,25 @@ export default function SettingsPage() {
                   />
                 </label>
                 <label className="block">
-                  <span className="text-xs text-ink-3">Country of residence</span>
+                  <span className="text-xs text-ink-3">
+                    Country of residence{" "}
+                    <span className="text-amber-300" aria-hidden="true">
+                      *
+                    </span>
+                  </span>
                   <select
+                    required
                     disabled={!!clientRecord}
                     value={country}
                     onChange={(e) => setCountry(e.target.value)}
-                    className="mt-1.5 w-full h-10 px-3 rounded-lg bg-bg border border-line text-sm outline-none focus:border-zinc-500 disabled:opacity-50"
+                    className="mt-1.5 w-full h-10 px-3 pr-8 rounded-lg bg-bg border border-line text-sm outline-none focus:border-zinc-500 disabled:opacity-50"
                   >
                     <option value="">Select a country...</option>
                     <option value="Sri Lanka">Sri Lanka</option>
                     <option value="United Kingdom">United Kingdom</option>
-                    <option value="United Arab Emirates">United Arab Emirates</option>
+                    <option value="United Arab Emirates">
+                      United Arab Emirates
+                    </option>
                     <option value="Singapore">Singapore</option>
                     <option value="Other">Other</option>
                   </select>
@@ -578,11 +1030,19 @@ export default function SettingsPage() {
 
             {/* Section 2: Residential Address */}
             <div className="space-y-4 pt-2 border-t border-line/60">
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-3">Residential Address</h4>
-              
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-3">
+                Residential Address
+              </h4>
+
               <label className="block">
-                <span className="text-xs text-ink-3">Street address</span>
+                <span className="text-xs text-ink-3">
+                  Street address{" "}
+                  <span className="text-amber-300" aria-hidden="true">
+                    *
+                  </span>
+                </span>
                 <input
+                  required
                   disabled={!!clientRecord}
                   value={streetAddress}
                   onChange={(e) => setStreetAddress(e.target.value)}
@@ -593,8 +1053,14 @@ export default function SettingsPage() {
 
               <div className="grid sm:grid-cols-2 gap-4">
                 <label className="block">
-                  <span className="text-xs text-ink-3">City</span>
+                  <span className="text-xs text-ink-3">
+                    City{" "}
+                    <span className="text-amber-300" aria-hidden="true">
+                      *
+                    </span>
+                  </span>
                   <input
+                    required
                     disabled={!!clientRecord}
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
@@ -603,8 +1069,14 @@ export default function SettingsPage() {
                   />
                 </label>
                 <label className="block">
-                  <span className="text-xs text-ink-3">Postal code</span>
+                  <span className="text-xs text-ink-3">
+                    Postal code{" "}
+                    <span className="text-amber-300" aria-hidden="true">
+                      *
+                    </span>
+                  </span>
                   <input
+                    required
                     disabled={!!clientRecord}
                     value={postalCode}
                     onChange={(e) => setPostalCode(e.target.value)}
@@ -616,20 +1088,40 @@ export default function SettingsPage() {
             </div>
 
             {!clientRecord ? (
-              <div className="pt-2">
+              <div className="flex items-center gap-3 pt-2">
                 <button
                   type="button"
-                  className="h-10 px-6 rounded-lg bg-white text-black hover:bg-zinc-200 text-sm font-semibold disabled:opacity-50 transition-colors shadow-sm"
+                  className="h-10 rounded-lg bg-action px-5 text-sm font-medium text-action-ink transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action disabled:opacity-50"
                   onClick={handleSaveProfile}
                   disabled={isSavingProfile || isSavingPhone}
                 >
-                  {isSavingProfile || isSavingPhone ? "Saving Profile..." : "Save Complete Profile"}
+                  {isSavingProfile || isSavingPhone
+                    ? "Saving profile..."
+                    : "Save profile"}
+                </button>
+                <button
+                  type="button"
+                  className="h-10 rounded-lg px-3 text-sm text-ink-3 transition-colors hover:text-white"
+                  onClick={() => setActivePane("hub")}
+                  disabled={isSavingProfile || isSavingPhone}
+                >
+                  Cancel
                 </button>
               </div>
             ) : (
               <div className="flex items-center gap-2 pt-2 text-xs text-positive font-medium">
-                <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                <svg
+                  className="w-4 h-4 shrink-0"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                  />
                 </svg>
                 <span>Client profile verified and locked for compliance</span>
               </div>
@@ -640,16 +1132,38 @@ export default function SettingsPage() {
 
       {activePane === "password" && (
         <div className="space-y-4">
-          <button type="button" className="text-sm text-gray-900 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-white" onClick={() => setActivePane("hub")}>← Settings</button>
+          <button
+            type="button"
+            className="text-sm text-gray-900 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-white"
+            onClick={() => setActivePane("hub")}
+          >
+            ← Settings
+          </button>
           <article className="bg-panel border border-line rounded-2xl p-5 sm:p-6 space-y-4">
             <label className="block">
               <span className="text-xs text-ink-3">Current password</span>
-              <input type="password" value={currentPassword} onChange={(e) => { setCurrentPassword(e.target.value); setCurrentPasswordError(""); }} className={cn("mt-1.5 w-full h-10 px-3 rounded-lg bg-bg border text-sm outline-none focus:border-zinc-500", currentPasswordError ? "border-red-500" : "border-line")} placeholder="Enter current password" />
-              {currentPasswordError && <span className="block mt-1 text-xs text-red-500">{currentPasswordError}</span>}
+              <input
+                type="password"
+                value={currentPassword}
+                onChange={(e) => {
+                  setCurrentPassword(e.target.value);
+                  setCurrentPasswordError("");
+                }}
+                className={cn(
+                  "mt-1.5 w-full h-10 px-3 rounded-lg bg-bg border text-sm outline-none focus:border-zinc-500",
+                  currentPasswordError ? "border-red-500" : "border-line",
+                )}
+                placeholder="Enter current password"
+              />
+              {currentPasswordError && (
+                <span className="block mt-1 text-xs text-red-500">
+                  {currentPasswordError}
+                </span>
+              )}
             </label>
-            <NewPasswordForm 
-              onSubmit={handleUpdatePassword} 
-              isLoading={isUpdatingPassword} 
+            <NewPasswordForm
+              onSubmit={handleUpdatePassword}
+              isLoading={isUpdatingPassword}
             />
           </article>
         </div>
@@ -657,28 +1171,53 @@ export default function SettingsPage() {
 
       {activePane === "2fa" && (
         <div className="space-y-4">
-          <button type="button" className="text-sm text-gray-900 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-white" onClick={() => { setActivePane("hub"); setIsTwoFASetupStarted(false); setTwoFAOTP(""); }}>← Settings</button>
+          <button
+            type="button"
+            className="text-sm text-gray-900 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-white"
+            onClick={() => {
+              setActivePane("hub");
+              setIsTwoFASetupStarted(false);
+              setTwoFAOTP("");
+            }}
+          >
+            ← Settings
+          </button>
           <article className="bg-panel border border-line rounded-2xl p-5 sm:p-6 space-y-4">
-            <p className="text-sm text-ink-3 leading-relaxed">Add an authenticator step when you log in to FXNOD. We will email you a 6-digit code.</p>
-            
+            <p className="text-sm text-ink-3 leading-relaxed">
+              Add an authenticator step when you log in to FXNOD. We will email
+              you a 6-digit code.
+            </p>
+
             {user?.is_email_2fa_enabled ? (
               <div className="space-y-4">
                 <div className="flex items-center gap-2 text-green-500 text-sm font-medium">
-                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7"/></svg>
+                  <svg
+                    className="w-5 h-5"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M5 13l4 4L19 7"
+                    />
+                  </svg>
                   Email 2FA is currently enabled
                 </div>
-                <button 
-                  type="button" 
+                <button
+                  type="button"
                   disabled={isDisabling2FA}
-                  className="h-10 px-5 rounded-lg bg-transparent text-red-500 border border-red-500/30 text-sm font-medium hover:bg-red-500/10 disabled:opacity-50" 
+                  className="h-10 px-5 rounded-lg bg-transparent text-red-500 border border-red-500/30 text-sm font-medium hover:bg-red-500/10 disabled:opacity-50"
                   onClick={handleDisable2FA}
                 >
                   {isDisabling2FA ? "Disabling..." : "Turn off 2FA"}
                 </button>
               </div>
             ) : !isTwoFASetupStarted ? (
-              <button 
-                type="button" 
+              <button
+                type="button"
                 disabled={isSettingUp2FA}
                 className="h-10 px-5 rounded-lg bg-action text-action-ink hover:opacity-90 text-sm font-medium disabled:opacity-50"
                 onClick={handleStart2FASetup}
@@ -687,7 +1226,10 @@ export default function SettingsPage() {
               </button>
             ) : (
               <div className="space-y-4 pt-2">
-                <p className="text-sm text-zinc-300">We have sent a code to <strong className="text-white">{user?.email}</strong>.</p>
+                <p className="text-sm text-zinc-300">
+                  We have sent a code to{" "}
+                  <strong className="text-white">{user?.email}</strong>.
+                </p>
                 <label className="block max-w-[240px]">
                   <span className="text-xs text-ink-3">Enter setup code</span>
                   <input
@@ -699,18 +1241,21 @@ export default function SettingsPage() {
                   />
                 </label>
                 <div className="flex gap-2">
-                  <button 
-                    type="button" 
+                  <button
+                    type="button"
                     disabled={isVerifying2FA}
                     className="h-10 px-5 rounded-lg bg-action text-action-ink hover:opacity-90 text-sm font-medium disabled:opacity-50"
                     onClick={handleVerify2FASetup}
                   >
                     {isVerifying2FA ? "Verifying..." : "Verify & Enable"}
                   </button>
-                  <button 
-                    type="button" 
-                    className="h-10 px-5 rounded-lg text-sm text-gray-900 hover:bg-gray-100 dark:text-zinc-400 dark:hover:bg-transparent dark:hover:text-white" 
-                    onClick={() => { setIsTwoFASetupStarted(false); setTwoFAOTP(""); }}
+                  <button
+                    type="button"
+                    className="h-10 px-5 rounded-lg text-sm text-gray-900 hover:bg-gray-100 dark:text-zinc-400 dark:hover:bg-transparent dark:hover:text-white"
+                    onClick={() => {
+                      setIsTwoFASetupStarted(false);
+                      setTwoFAOTP("");
+                    }}
                   >
                     Cancel
                   </button>
@@ -723,17 +1268,29 @@ export default function SettingsPage() {
 
       {activePane === "close" && (
         <div className="space-y-4">
-          <button type="button" className="text-sm text-gray-900 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-white" onClick={() => setActivePane("hub")}>← Settings</button>
+          <button
+            type="button"
+            className="text-sm text-gray-900 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-white"
+            onClick={() => setActivePane("hub")}
+          >
+            ← Settings
+          </button>
           <article className="bg-panel border border-line rounded-2xl p-5 sm:p-6 space-y-4">
             <p className="text-sm text-ink-3 leading-relaxed">
-              Closing your account signs you out everywhere and removes your profile. You cannot close it while your wallet holds a balance, so withdraw it first.
+              Closing your account signs you out everywhere and removes your
+              profile. You cannot close it while your wallet holds a balance, so
+              withdraw it first.
             </p>
             <p className="text-sm text-ink-3 leading-relaxed">
-              As a regulated financial service, we keep your identity, verification and support records for the period the law requires, then delete them.
+              As a regulated financial service, we keep your identity,
+              verification and support records for the period the law requires,
+              then delete them.
             </p>
             {!closeCodeSent ? (
               <label className="block">
-                <span className="text-xs text-ink-3">Type CLOSE to confirm</span>
+                <span className="text-xs text-ink-3">
+                  Type CLOSE to confirm
+                </span>
                 <input
                   value={closeConfirm}
                   onChange={(e) => setCloseConfirm(e.target.value)}
@@ -742,12 +1299,19 @@ export default function SettingsPage() {
               </label>
             ) : (
               <>
-                <p className="text-sm text-zinc-300">We sent a confirmation code to <strong className="text-ink">{user?.email}</strong>.</p>
+                <p className="text-sm text-zinc-300">
+                  We sent a confirmation code to{" "}
+                  <strong className="text-ink">{user?.email}</strong>.
+                </p>
                 <label className="block max-w-[240px]">
                   <span className="text-xs text-ink-3">Confirmation code</span>
                   <input
                     value={closeCode}
-                    onChange={(e) => setCloseCode(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                    onChange={(e) =>
+                      setCloseCode(
+                        e.target.value.replace(/\D/g, "").slice(0, 10),
+                      )
+                    }
                     inputMode="numeric"
                     autoComplete="one-time-code"
                     placeholder="123456"
@@ -755,10 +1319,14 @@ export default function SettingsPage() {
                   />
                 </label>
                 <label className="block">
-                  <span className="text-xs text-ink-3">Why are you leaving? (optional)</span>
+                  <span className="text-xs text-ink-3">
+                    Why are you leaving? (optional)
+                  </span>
                   <textarea
                     value={closeReason}
-                    onChange={(e) => setCloseReason(e.target.value.slice(0, 1000))}
+                    onChange={(e) =>
+                      setCloseReason(e.target.value.slice(0, 1000))
+                    }
                     rows={3}
                     className="mt-1.5 w-full px-3 py-2 rounded-lg bg-bg border border-line text-sm outline-none focus:border-zinc-500"
                   />
@@ -776,8 +1344,12 @@ export default function SettingsPage() {
               }
             >
               {!closeCodeSent
-                ? isRequestingClosure ? "Sending code..." : "Send confirmation code"
-                : isClosingAccount ? "Closing..." : "Close account permanently"}
+                ? isRequestingClosure
+                  ? "Sending code..."
+                  : "Send confirmation code"
+                : isClosingAccount
+                  ? "Closing..."
+                  : "Close account permanently"}
             </button>
           </article>
         </div>
@@ -785,11 +1357,21 @@ export default function SettingsPage() {
 
       {activePane === "theme" && (
         <div className="space-y-4">
-          <button type="button" className="text-sm text-gray-900 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-white" onClick={() => setActivePane("hub")}>← Settings</button>
+          <button
+            type="button"
+            className="text-sm text-gray-900 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-white"
+            onClick={() => setActivePane("hub")}
+          >
+            ← Settings
+          </button>
           <article className="bg-panel border border-line rounded-2xl p-5 sm:p-6 space-y-4">
             <div>
-              <h2 className="text-lg font-semibold text-ink">Workspace appearance</h2>
-              <p className="mt-1 text-sm text-ink-2">Choose the look that feels comfortable for you.</p>
+              <h2 className="text-lg font-semibold text-ink">
+                Workspace appearance
+              </h2>
+              <p className="mt-1 text-sm text-ink-2">
+                Choose the look that feels comfortable for you.
+              </p>
             </div>
             <ThemePicker theme={theme} onChange={setTheme} />
           </article>
@@ -798,62 +1380,92 @@ export default function SettingsPage() {
 
       {activePane === "language" && (
         <div className="space-y-4">
-          <button type="button" className="text-sm text-gray-900 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-white" onClick={() => setActivePane("hub")}>← Settings</button>
+          <button
+            type="button"
+            className="text-sm text-gray-900 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-white"
+            onClick={() => setActivePane("hub")}
+          >
+            ← Settings
+          </button>
           <article className="bg-panel border border-line rounded-2xl overflow-hidden">
-            <button type="button" className="settings-row w-full flex items-center justify-between px-4 py-3 text-left">
+            <button
+              type="button"
+              className="settings-row w-full flex items-center justify-between px-4 py-3 text-left"
+            >
               <span className="text-sm">English</span>
               <span className="text-xs text-ink-3">Selected</span>
             </button>
-            <button type="button" className="settings-row w-full flex items-center justify-between px-4 py-3 text-left border-t border-line" onClick={stubFeature}>
+            <button
+              type="button"
+              className="settings-row w-full flex items-center justify-between px-4 py-3 text-left border-t border-line"
+              onClick={stubFeature}
+            >
               <span className="text-sm">සිංහල</span>
             </button>
           </article>
-          <p className="text-xs text-ink-3 px-1">Preference is saved on this device. The terminal copy stays English in this demo.</p>
+          <p className="text-xs text-ink-3 px-1">
+            Preference is saved on this device. The terminal copy stays English
+            in this demo.
+          </p>
         </div>
       )}
 
       {activePane === "ticket" && (
         <div className="space-y-4">
-          <button type="button" className="text-sm text-gray-900 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-white" onClick={() => setActivePane("hub")}>← Settings</button>
+          <button
+            type="button"
+            className="text-sm text-gray-900 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-white"
+            onClick={() => setActivePane("hub")}
+          >
+            ← Settings
+          </button>
           <div className="grid lg:grid-cols-2 gap-4 items-start">
             <article className="bg-panel border border-line rounded-2xl p-5 sm:p-6 space-y-4">
-              <p className="text-sm text-ink-3 leading-relaxed">Tell us what is blocked. We reply to the email on this account.</p>
+              <p className="text-sm text-ink-3 leading-relaxed">
+                Tell us what is blocked. We reply to the email on this account.
+              </p>
               <label className="block">
                 <span className="text-xs text-ink-3">Topic</span>
-                <select 
+                <select
                   value={ticketTopic}
-                  onChange={(e) => setTicketTopic(e.target.value as TicketTopic)}
+                  onChange={(e) =>
+                    setTicketTopic(e.target.value as TicketTopic)
+                  }
                   className="mt-1.5 w-full h-10 px-3 rounded-lg bg-bg border border-line text-sm outline-none focus:border-zinc-500"
                 >
                   <option value={TicketTopic.GENERAL}>General Inquiry</option>
-                  <option value={TicketTopic.BILLING}>Billing & Payments</option>
+                  <option value={TicketTopic.BILLING}>
+                    Billing & Payments
+                  </option>
                   <option value={TicketTopic.TECHNICAL}>Technical Issue</option>
-                  <option value={TicketTopic.KYC}>Account Verification (KYC)</option>
+                  <option value={TicketTopic.KYC}>
+                    Account Verification (KYC)
+                  </option>
                 </select>
               </label>
               <label className="block">
                 <span className="text-xs text-ink-3">Subject</span>
-                <input 
-                  maxLength={120} 
-                  placeholder="Short summary" 
+                <input
+                  maxLength={120}
+                  placeholder="Short summary"
                   value={ticketSubject}
                   onChange={(e) => setTicketSubject(e.target.value)}
-                  className="mt-1.5 w-full h-10 px-3 rounded-lg bg-bg border border-line text-sm outline-none focus:border-zinc-500" 
+                  className="mt-1.5 w-full h-10 px-3 rounded-lg bg-bg border border-line text-sm outline-none focus:border-zinc-500"
                 />
               </label>
               <label className="block">
                 <span className="text-xs text-ink-3">Message</span>
-                <textarea 
-                  rows={5} 
-                  maxLength={1000} 
-                  placeholder="What happened, and what should we look at?" 
+                <textarea
+                  rows={5}
+                  maxLength={1000}
+                  placeholder="What happened, and what should we look at?"
                   value={ticketMessage}
                   onChange={(e) => setTicketMessage(e.target.value)}
                   className="mt-1.5 w-full px-3 py-2.5 rounded-lg bg-bg border border-line text-sm outline-none focus:border-zinc-500 resize-y min-h-[8rem]"
                 ></textarea>
               </label>
-              <button 
-                type="button" 
+              <button
+                type="button"
                 className="h-10 px-5 rounded-lg bg-action text-action-ink hover:opacity-90 text-sm font-medium disabled:opacity-50"
                 onClick={handleCreateTicket}
                 disabled={isCreatingTicket}
@@ -863,34 +1475,51 @@ export default function SettingsPage() {
             </article>
             <article className="bg-panel border border-line rounded-2xl overflow-hidden min-w-0">
               <div className="px-5 py-4 border-b border-line">
-                <h3 className="font-display text-sm font-semibold">Your tickets</h3>
+                <h3 className="font-display text-sm font-semibold">
+                  Your tickets
+                </h3>
               </div>
               <div className="divide-y divide-line">
                 {isLoadingTickets ? (
-                  <p className="px-5 py-8 text-sm text-ink-3">Loading tickets...</p>
+                  <p className="px-5 py-8 text-sm text-ink-3">
+                    Loading tickets...
+                  </p>
                 ) : !tickets || tickets.length === 0 ? (
-                  <p className="px-5 py-8 text-sm text-ink-3">No tickets yet.</p>
+                  <p className="px-5 py-8 text-sm text-ink-3">
+                    No tickets yet.
+                  </p>
                 ) : (
-                  tickets.map(ticket => (
+                  tickets.map((ticket) => (
                     <div key={ticket.id} className="p-5 space-y-2">
                       <div className="flex items-center justify-between gap-3">
-                        <span className="font-medium text-sm text-white truncate">{ticket.subject}</span>
-                        <span className={cn(
-                          "px-2 py-0.5 text-[10px] font-medium rounded-full uppercase tracking-wider shrink-0",
-                          ticket.status === TicketStatus.OPEN ? "bg-blue-500/10 text-blue-500" :
-                          ticket.status === TicketStatus.IN_PROGRESS ? "bg-yellow-500/10 text-yellow-500" :
-                          ticket.status === TicketStatus.RESOLVED ? "bg-green-500/10 text-green-500" :
-                          "bg-zinc-500/10 text-ink-3"
-                        )}>
+                        <span className="font-medium text-sm text-white truncate">
+                          {ticket.subject}
+                        </span>
+                        <span
+                          className={cn(
+                            "px-2 py-0.5 text-[10px] font-medium rounded-full uppercase tracking-wider shrink-0",
+                            ticket.status === TicketStatus.OPEN
+                              ? "bg-blue-500/10 text-blue-500"
+                              : ticket.status === TicketStatus.IN_PROGRESS
+                                ? "bg-yellow-500/10 text-yellow-500"
+                                : ticket.status === TicketStatus.RESOLVED
+                                  ? "bg-green-500/10 text-green-500"
+                                  : "bg-zinc-500/10 text-ink-3",
+                          )}
+                        >
                           {ticket.status.replace("_", " ")}
                         </span>
                       </div>
                       <div className="flex items-center gap-2 text-xs text-ink-3">
                         <span className="uppercase">{ticket.topic}</span>
                         <span>•</span>
-                        <span>{format(new Date(ticket.created_at), "MMM d, yyyy")}</span>
+                        <span>
+                          {format(new Date(ticket.created_at), "MMM d, yyyy")}
+                        </span>
                       </div>
-                      <p className="text-sm text-ink-3 mt-2 whitespace-pre-wrap">{ticket.message}</p>
+                      <p className="text-sm text-ink-3 mt-2 whitespace-pre-wrap">
+                        {ticket.message}
+                      </p>
                     </div>
                   ))
                 )}
@@ -899,6 +1528,113 @@ export default function SettingsPage() {
           </div>
         </div>
       )}
+
+      {isProfileConfirmationOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+            onClick={() => setIsProfileConfirmationOpen(false)}
+            aria-hidden="true"
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="profile-confirmation-title"
+            aria-describedby="profile-confirmation-description"
+            className="relative max-h-[calc(100dvh-2rem)] w-full max-w-xl overflow-y-auto rounded-2xl border border-line bg-panel shadow-xl"
+          >
+            <div className="space-y-4 p-5 sm:p-6">
+              <div>
+                <h2
+                  id="profile-confirmation-title"
+                  className="text-lg font-semibold text-white"
+                >
+                  Review your profile details
+                </h2>
+                <p
+                  id="profile-confirmation-description"
+                  className="mt-1 text-sm leading-relaxed text-ink-3"
+                >
+                  Are you sure? These details cannot be edited once saved.
+                </p>
+              </div>
+              <dl className="grid gap-3 rounded-xl border border-line bg-bg/50 p-4 sm:grid-cols-2">
+                <div>
+                  <dt className="text-xs text-ink-3">First name</dt>
+                  <dd className="mt-0.5 break-words text-sm text-white">
+                    {firstName.trim()}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-ink-3">Last name</dt>
+                  <dd className="mt-0.5 break-words text-sm text-white">
+                    {lastName.trim()}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-ink-3">Phone number</dt>
+                  <dd className="mt-0.5 break-words text-sm text-white">
+                    {phone.trim() || "Not provided"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-ink-3">Date of birth</dt>
+                  <dd className="mt-0.5 break-words text-sm text-white">
+                    {dateOfBirth}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-ink-3">Country of residence</dt>
+                  <dd className="mt-0.5 break-words text-sm text-white">
+                    {country}
+                  </dd>
+                </div>
+                <div className="sm:col-span-2">
+                  <dt className="text-xs text-ink-3">Street address</dt>
+                  <dd className="mt-0.5 break-words text-sm text-white">
+                    {streetAddress.trim()}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-ink-3">City</dt>
+                  <dd className="mt-0.5 break-words text-sm text-white">
+                    {city.trim()}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-ink-3">Postal code</dt>
+                  <dd className="mt-0.5 break-words text-sm text-white">
+                    {postalCode.trim()}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+            <div className="flex items-center justify-end gap-3 border-t border-line px-5 py-4 sm:px-6">
+              <button
+                type="button"
+                className="h-10 rounded-lg px-4 text-sm text-ink-3 transition-colors hover:text-white"
+                onClick={() => setIsProfileConfirmationOpen(false)}
+              >
+                Cancel / Review
+              </button>
+              <button
+                type="button"
+                className="h-10 rounded-lg bg-action px-4 text-sm font-medium text-action-ink transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+                onClick={handleConfirmSaveProfile}
+              >
+                Confirm &amp; Save
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <LogoutConfirmationModal
+        isOpen={isLogoutConfirmationOpen}
+        isPending={isLoggingOut}
+        onClose={() => setIsLogoutConfirmationOpen(false)}
+        onConfirm={handleLogout}
+      />
 
       <UpdateEmailModal
         isOpen={isUpdateEmailModalOpen}
@@ -913,17 +1649,26 @@ export default function SettingsPage() {
           />
           <div className="relative max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto bg-panel border border-line rounded-2xl shadow-xl">
             <div className="p-5 sm:p-6 space-y-4">
-              <h2 className="text-lg font-semibold text-white">Disable Two-Factor Authentication</h2>
+              <h2 className="text-lg font-semibold text-white">
+                Disable Two-Factor Authentication
+              </h2>
               {!disableCodeSent ? (
                 <p className="text-sm text-ink-3 leading-relaxed">
-                  Are you sure you want to turn off 2FA? This will reduce your account security. We will email you a code to confirm.
+                  Are you sure you want to turn off 2FA? This will reduce your
+                  account security. We will email you a code to confirm.
                 </p>
               ) : (
                 <label className="block">
-                  <span className="text-sm text-ink-3">Enter the code we sent to {user?.email}</span>
+                  <span className="text-sm text-ink-3">
+                    Enter the code we sent to {user?.email}
+                  </span>
                   <input
                     value={disableCode}
-                    onChange={(e) => setDisableCode(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                    onChange={(e) =>
+                      setDisableCode(
+                        e.target.value.replace(/\D/g, "").slice(0, 10),
+                      )
+                    }
                     inputMode="numeric"
                     autoComplete="one-time-code"
                     placeholder="123456"
@@ -948,8 +1693,12 @@ export default function SettingsPage() {
                 disabled={isDisabling2FA || isRequestingDisable}
               >
                 {!disableCodeSent
-                  ? isRequestingDisable ? "Sending code..." : "Send code"
-                  : isDisabling2FA ? "Turning off..." : "Turn Off"}
+                  ? isRequestingDisable
+                    ? "Sending code..."
+                    : "Send code"
+                  : isDisabling2FA
+                    ? "Turning off..."
+                    : "Turn Off"}
               </button>
             </div>
           </div>

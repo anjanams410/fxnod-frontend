@@ -5,6 +5,12 @@ import Link from "next/link";
 import { type Route } from "next";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import {
+  ChartCandlestick,
+  Grid3x3,
+  Workflow,
+  type LucideIcon,
+} from "lucide-react";
 import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/decimal";
 import { parseApiError } from "@/lib/apiError";
@@ -20,7 +26,7 @@ import {
 import type { DerivConnection } from "@/services/api/model";
 
 /**
- * /venues — the brokers FXNod trades through, and the accounts you have given
+ * /venues — the brokers FXNOD trades through, and the accounts you have given
  * it access to.
  *
  * Deriv is the only live one. A user may authorise SEVERAL Deriv logins: each
@@ -53,17 +59,23 @@ export default function VenuesPage() {
 
   return (
     <section className="p-4 lg:p-6 space-y-5">
-      <p className="text-sm text-ink-2">
-        The brokers FXNod trades through, and the accounts you have given it access to.
-      </p>
+      <div>
+        <h1 className="text-xl font-semibold text-ink sm:text-2xl">
+          Connected Accounts
+        </h1>
+        <p className="mt-1 text-sm text-ink-2">
+          The brokers FXNOD trades through, and the accounts you have given it
+          access to.
+        </p>
+      </div>
 
       <DerivVenueCard connections={connections} isLoading={connectionsQuery.isPending} isError={connectionsQuery.isError} />
 
       <div>
         <h2 className="font-display text-sm font-semibold text-ink">Coming next</h2>
-        <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          <PlannedVenue name="Binance" detail="Spot · Futures" />
-          <PlannedVenue name="Bybit" detail="Derivatives" />
+        <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
+          <PlannedVenue name="Binance" detail="Spot · Futures" icon={Grid3x3} />
+          <PlannedVenue name="Bybit" detail="Derivatives" icon={Workflow} />
         </div>
       </div>
     </section>
@@ -86,8 +98,8 @@ function DerivVenueCard({
     <article className="overflow-hidden rounded-2xl border border-line bg-surface">
       <header className="flex flex-col gap-3 border-b border-line p-4 md:flex-row md:items-center md:justify-between">
         <div className="flex items-center gap-4">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-2 text-lg font-semibold text-ink">
-            D
+          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-action-line bg-action/10 text-action">
+            <ChartCandlestick className="h-5 w-5" aria-hidden />
           </div>
           <div>
             <h2 className="font-display text-lg font-semibold text-ink">Deriv</h2>
@@ -97,12 +109,23 @@ function DerivVenueCard({
           </div>
         </div>
         <div className="grid w-full grid-cols-2 gap-2 md:flex md:w-auto md:flex-wrap md:justify-end">
-          <Link
-            href={"/transfer" as Route}
-            className="inline-flex h-10 items-center justify-center rounded-lg border border-line px-4 text-sm text-ink-2 transition hover:text-ink"
-          >
-            Deposit
-          </Link>
+          {hasAny ? (
+            <Link
+              href={"/transfer" as Route}
+              className="inline-flex h-10 items-center justify-center rounded-lg border border-line px-4 text-sm text-ink-2 transition hover:text-ink"
+            >
+              Deposit
+            </Link>
+          ) : (
+            <button
+              type="button"
+              disabled
+              title="Connect an account to deposit"
+              className="inline-flex h-10 cursor-not-allowed items-center justify-center rounded-lg border border-line px-4 text-sm text-ink-3 opacity-50"
+            >
+              Deposit
+            </button>
+          )}
           <Link
             href={"/tools" as Route}
             className="inline-flex h-10 items-center justify-center rounded-lg border border-line px-4 text-sm text-ink-2 transition hover:text-ink"
@@ -134,14 +157,31 @@ function DerivVenueCard({
         )}
 
         {!isLoading && !isError && !hasAny && (
-          <div className="rounded-xl border border-dashed border-line px-5 py-8 text-center">
+          <div className="flex flex-col items-center rounded-xl border border-dashed border-line px-5 py-8 text-center">
             <p className="text-sm font-medium text-ink">No Deriv account connected</p>
-            <p className="mx-auto mt-1.5 max-w-md text-[13px] leading-relaxed text-ink-3">
-              Sign in at Deriv and approve FXNod. One approval covers every account on
-              that Deriv login — demo and real — so switching between them afterwards
-              never sends you back. Trade on more than one Deriv login? Connect each,
-              and they all stay. Choose the trading account in the tool you use.
+            <p className="mt-2 text-sm text-ink-2">
+              Connect a Deriv login to use its trading accounts with FXNOD.
             </p>
+            <ul className="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs text-ink-3">
+              {[
+                "One-time approval",
+                "Covers Demo & Real accounts",
+                "Supports multiple logins",
+              ].map((benefit) => (
+                <li key={benefit} className="inline-flex items-center gap-2">
+                  <span className="h-1 w-1 rounded-full bg-ink-3" aria-hidden />
+                  {benefit}
+                </li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              onClick={start}
+              disabled={redirecting}
+              className="mt-5 inline-flex min-h-10 items-center justify-center rounded-lg bg-action px-4 text-sm font-medium text-action-ink transition hover:opacity-90 disabled:opacity-60"
+            >
+              {redirecting ? "Redirecting…" : "Connect Deriv account →"}
+            </button>
           </div>
         )}
 
@@ -279,7 +319,7 @@ function DerivLoginRow({ connection, index }: { connection: DerivConnection; ind
       {confirmDisconnect && (
         <ConfirmDialog
           title="Disconnect this Deriv login?"
-          body="FXNod will stop trading its accounts and any bot approval given for them is withdrawn. Running bots on this login will stop. Your other Deriv logins are untouched."
+          body="FXNOD will stop trading its accounts and any bot approval given for them is withdrawn. Running bots on this login will stop. Your other Deriv logins are untouched."
           confirmLabel={busy ? "Disconnecting…" : "Disconnect"}
           busy={busy}
           onCancel={() => setConfirmDisconnect(false)}
@@ -336,13 +376,26 @@ function DerivAppApprovals() {
   );
 }
 
-function PlannedVenue({ name, detail }: { name: string; detail: string }) {
+function PlannedVenue({
+  name,
+  detail,
+  icon: Icon,
+}: {
+  name: string;
+  detail: string;
+  icon: LucideIcon;
+}) {
   return (
     <article className="rounded-2xl border border-dashed border-line bg-surface/50 p-6">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="font-display text-base font-semibold text-ink-2">{name}</h3>
-        <span className="rounded-full border border-line px-2 py-0.5 text-[10px] uppercase tracking-wide text-ink-3">
-          Planned
+        <div className="flex items-center gap-3">
+          <span className="grid h-9 w-9 place-items-center rounded-lg border border-line bg-surface-2 text-ink-3">
+            <Icon className="h-4 w-4" aria-hidden />
+          </span>
+          <h3 className="font-display text-base font-semibold text-ink-2">{name}</h3>
+        </div>
+        <span className="rounded-full border border-amber-400/15 bg-slate-950/60 px-2.5 py-1 text-[10px] font-medium text-amber-200/75">
+          Coming soon
         </span>
       </div>
       <p className="mt-1.5 text-xs text-ink-3">{detail}</p>

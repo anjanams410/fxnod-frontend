@@ -43,7 +43,7 @@ export function HigherLowerPanel({ symbol }: HigherLowerPanelProps) {
         })
       : null;
 
-  const { buyPhase, lastTrade, canBuy, payoutLabel, errorMsg, handleBuy, handleNewTrade } =
+  const { buyPhase, lastTrade, canBuy, payoutLabel, netProfitLabel, errorMsg, handleBuy, handleNewTrade } =
     usePanelBuy(request);
 
   if (buyPhase === "confirmed" && lastTrade) {
@@ -69,6 +69,7 @@ export function HigherLowerPanel({ symbol }: HigherLowerPanelProps) {
           side={side}
           disabled={!canBuy}
           payoutLabel={payoutLabel}
+          netProfitLabel={netProfitLabel}
           label={buyPhase !== "idle" ? "Placing…" : "Buy"}
           loading={buyPhase === "buying"}
           onClick={handleBuy}

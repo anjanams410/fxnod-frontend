@@ -13,7 +13,6 @@ import { useDerivStatus } from "@/hooks/useDerivStatus";
 import { useCommerce } from "@/hooks/useCommerce";
 import { useAuthStore } from "@/stores/authStore";
 import { accountBalanceText } from "@/components/deriv/balancePresentation";
-import { formatMoney } from "@/lib/decimal";
 
 export function DashboardMetrics({
   onTopUp,
@@ -103,7 +102,10 @@ export function DashboardMetrics({
           <p className="text-xs text-ink-3">Partner earnings</p>
           <p className="mt-1 text-xl font-semibold text-ink tabular-nums sm:mt-2 sm:text-2xl">
             {partner.data
-              ? formatMoney(String(partner.data.settled_total))
+              ? accountBalanceText({
+                  balance: String(partner.data.settled_total),
+                  currency: "USDT",
+                })
               : partner.isError
                 ? "Unavailable"
                 : "—"}

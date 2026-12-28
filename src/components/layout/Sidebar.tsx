@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -9,7 +9,8 @@ import { cn } from "@/lib/cn";
 import { LogOut } from "lucide-react";
 import { useAuthStore } from "@/stores/authStore";
 import { useGetWalletBalance } from "@/services/api/endpoints/wallet/wallet";
-import { fmtUSD } from "@/lib/format";
+import { accountBalanceText } from "@/components/deriv/balancePresentation";
+import { LogoutConfirmationModal } from "@/components/layout/LogoutConfirmationModal";
 
 interface NavItem {
   key: string;
@@ -32,10 +33,23 @@ export function Sidebar({
   const pathname = usePathname() || "";
   const router = useRouter();
   const logout = useAuthStore((state) => state.logout);
+  const [isLogoutConfirmationOpen, setIsLogoutConfirmationOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const drawerRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const { data: walletData } = useGetWalletBalance();
-  const balance = Number(walletData?.balance || 0);
+
+  const handleLogout = async () => {
+    try {
+      setIsLoggingOut(true);
+      await logout();
+    } finally {
+      setIsLoggingOut(false);
+      setIsLogoutConfirmationOpen(false);
+      onClose?.();
+      router.push("/");
+    }
+  };
 
   useEffect(() => {
     if (!isOpen) return;
@@ -177,7 +191,7 @@ export function Sidebar({
         aria-modal={isOpen ? true : undefined}
         aria-label={isOpen ? "Navigation menu" : undefined}
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex h-[100dvh] w-[min(18rem,86vw)] flex-col border-r border-line bg-surface pt-safe pb-safe transition-transform duration-200 ease-out lg:visible lg:pointer-events-auto lg:w-56 lg:translate-x-0 lg:sticky lg:top-0",
+          "fixed inset-y-0 left-0 z-50 flex h-[100dvh] w-[min(18rem,86vw)] flex-col border-r border-line bg-surface pt-safe pb-safe transition-transform duration-200 ease-out lg:visible lg:pointer-events-auto lg:w-60 lg:translate-x-0 lg:sticky lg:top-0",
           isOpen ? "visible translate-x-0" : "invisible pointer-events-none -translate-x-full"
         )}
       >
@@ -197,8 +211,8 @@ export function Sidebar({
           </button>
         </div>
 
-        <nav className="flex-1 space-y-1 overflow-y-auto overscroll-contain p-3">
-          <p className="px-3 pb-2 pt-3 text-[10px] font-medium uppercase tracking-[0.18em] text-ink-3">
+        <nav className="custom-scrollbar flex-1 space-y-0.5 overflow-y-auto overscroll-contain p-2.5">
+          <p className="px-3 pb-1.5 pt-1.5 text-[10px] font-medium uppercase tracking-[0.18em] text-ink-3">
             Terminal
           </p>
           
@@ -211,7 +225,7 @@ export function Sidebar({
                 aria-current={isActive ? "page" : undefined}
                 onClick={onClose}
                 className={cn(
-                  "nav-link relative flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors lg:min-h-10",
+                  "nav-link relative flex min-h-10 w-full items-center gap-3 rounded-lg px-3 py-1.5 text-left text-sm font-medium transition-colors lg:min-h-9",
                   isActive 
                     ? "is-active bg-surface-2 text-ink" 
                     : "text-ink-2 hover:bg-surface-2 hover:text-ink group"
@@ -221,12 +235,12 @@ export function Sidebar({
                   <span className="absolute left-0 top-2 bottom-2 w-[2px] bg-ink rounded-r" />
                 )}
                 {item.icon(isActive)}
-                {item.label}
+                <span className="whitespace-nowrap">{item.label}</span>
               </Link>
             );
           })}
 
-          <p className="px-3 pb-2 pt-5 text-[10px] font-medium uppercase tracking-[0.18em] text-ink-3">
+          <p className="px-3 pb-1.5 pt-3.5 text-[10px] font-medium uppercase tracking-[0.18em] text-ink-3">
             Account
           </p>
           
@@ -239,7 +253,7 @@ export function Sidebar({
                 aria-current={isActive ? "page" : undefined}
                 onClick={onClose}
                 className={cn(
-                  "nav-link relative flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors lg:min-h-10",
+                  "nav-link relative flex min-h-10 w-full items-center gap-3 rounded-lg px-3 py-1.5 text-left text-sm font-medium transition-colors lg:min-h-9",
                   isActive 
                     ? "is-active bg-surface-2 text-ink" 
                     : "text-ink-2 hover:bg-surface-2 hover:text-ink group"
@@ -249,10 +263,12 @@ export function Sidebar({
                   <span className="absolute left-0 top-2 bottom-2 w-[2px] bg-ink rounded-r" />
                 )}
                 {item.icon(isActive)}
-                <span className="flex-1">{item.label}</span>
+                <span className="flex-1 whitespace-nowrap">{item.label}</span>
                 {item.key === "wallet" && (
                   <span className="text-[11px] tabular-nums text-ink-3">
-                    {fmtUSD(balance)}
+                    {walletData
+                      ? accountBalanceText({ ...walletData, currency: "USDT" })
+                      : "—"}
                   </span>
                 )}
               </Link>
@@ -260,33 +276,42 @@ export function Sidebar({
           })}
         </nav>
 
-        <div className="mt-auto border-t border-line p-3">
+        <div className="mt-auto border-t border-line p-2.5">
           <Link 
             href={"/settings" as Route} 
             onClick={onClose}
-            className="flex items-center gap-3 rounded-lg px-2 py-2 cursor-pointer hover:bg-surface-2 transition-colors"
+            title={user.email}
+            className="flex items-center gap-3 rounded-lg px-2 py-1.5 cursor-pointer hover:bg-surface-2 transition-colors"
           >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface">
-              <img src="/assets/fxnod-mark.png" alt="FXNOD" className="h-6 w-6 object-contain invert dark:invert-0" />
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line bg-surface">
+              <img src="/assets/fxnod-mark.png" alt="FXNOD" className="h-5 w-5 object-contain invert dark:invert-0" />
             </div>
             <div className="flex min-w-0 flex-col">
               <span className="truncate text-sm font-semibold text-ink">{user.name}</span>
-              <span className="truncate text-[11px] text-ink-3">{user.email}</span>
+              <span className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-400">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden />
+                Verified Trader
+              </span>
             </div>
           </Link>
           <button
             type="button"
             onClick={() => {
-              onClose?.();
-              void logout().finally(() => router.push("/"));
+              setIsLogoutConfirmationOpen(true);
             }}
-            className="mt-1 flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-ink-2 hover:bg-surface-2 hover:text-ink"
+            className="mt-0.5 flex min-h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-ink-2 hover:bg-surface-2 hover:text-ink lg:min-h-9"
           >
             <LogOut className="h-4 w-4" aria-hidden />
             Log out
           </button>
         </div>
       </aside>
+      <LogoutConfirmationModal
+        isOpen={isLogoutConfirmationOpen}
+        isPending={isLoggingOut}
+        onClose={() => setIsLogoutConfirmationOpen(false)}
+        onConfirm={handleLogout}
+      />
     </>
   );
 }

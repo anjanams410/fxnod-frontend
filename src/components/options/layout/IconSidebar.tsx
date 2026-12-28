@@ -4,14 +4,13 @@ import type { Route } from "next";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { LogOut } from "lucide-react";
+import { LayoutDashboard, LogOut } from "lucide-react";
 import { useDerivStatus, derivStatusKey } from "@/hooks/useDerivStatus";
 import { useDerivUnlink } from "@/services/api/endpoints/trading/trading";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { DisconnectDerivModal } from "./DisconnectDerivModal";
 import {
-  AppsGridIcon,
   ClockIcon,
   DocIcon,
   GlobeIcon,
@@ -111,7 +110,7 @@ export function IconSidebar({
   }
 
   const primary: NavItem[] = [
-    { key: "apps", label: "Apps", shortLabel: "Dashboard", icon: <AppsGridIcon className="h-[18px] w-[18px]" />, href: "/home" },
+    { key: "apps", label: "Dashboard", shortLabel: "Dashboard", icon: <LayoutDashboard className="h-[18px] w-[18px]" />, href: "/home" },
     { key: "home", label: "Home", shortLabel: "Options", icon: <HomeIcon className="h-[18px] w-[18px]" />, href: "/options" },
     {
       key: "positions",
@@ -142,22 +141,9 @@ export function IconSidebar({
 
   return (
     <div className="flex h-full items-stretch justify-around px-1 py-1 lg:flex-col lg:justify-start lg:px-0 lg:py-3.5">
-      {/* Brand block */}
-      <div className="hidden justify-center px-3 pb-4 lg:flex">
-        <div
-          className={cn(
-            "grid h-7 w-7 place-items-center rounded-lg",
-            "bg-opt-ink text-opt-bg",
-            "font-semibold text-sm",
-          )}
-        >
-          {brandInitials.slice(0, 2)}
-        </div>
-      </div>
-
       <NavRail items={primary} isActive={isActive} onSelect={setActiveKey} />
 
-      <div className="max-lg:contents lg:mt-auto lg:flex lg:flex-col lg:gap-2 lg:pb-8">
+      <div className="max-lg:contents lg:mt-auto lg:flex lg:flex-col lg:gap-2">
         <div className="hidden lg:block">
           <NavRail items={secondary} isActive={isActive} onSelect={setActiveKey} />
         </div>

@@ -16,7 +16,7 @@ interface ContractTypeTabsProps {
 export function ContractTypeTabs({ value, onChange }: ContractTypeTabsProps) {
   return (
     // Overflow/scroll is owned by the TopBar wrapper; this is just the pill row.
-    <div className="flex gap-0.5">
+    <div className="flex w-max shrink-0 items-center justify-start gap-0.5 pl-2 pr-4">
       {CONTRACT_TYPES.map((type) => {
         const active = type.id === value;
         return (
@@ -25,7 +25,7 @@ export function ContractTypeTabs({ value, onChange }: ContractTypeTabsProps) {
             type="button"
             onClick={() => onChange(type.id)}
             className={cn(
-              "whitespace-nowrap rounded-full border-0 px-3.5 py-2.5 text-[13px] font-medium lg:py-2",
+              "shrink-0 whitespace-nowrap rounded-full border-0 px-3.5 py-2.5 text-[13px] font-medium lg:py-2",
               "transition-colors duration-150",
               active
                 ? "bg-opt-bg-sunk text-opt-ink"

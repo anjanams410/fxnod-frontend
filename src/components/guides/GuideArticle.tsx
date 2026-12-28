@@ -169,7 +169,7 @@ export function GuideArticle({ guide, path, labels, cta, related, alternates = [
       <PublicHeader />
 
       <main className="flex-1 py-12 px-5 sm:px-8 lg:px-12">
-        <article className="max-w-3xl mx-auto">
+        <article className="max-w-5xl mx-auto">
           <nav aria-label="Breadcrumb" className="text-xs text-zinc-500 mb-6 flex flex-wrap items-center gap-x-2">
             <Link href={labels.homePath as Route} className="hover:text-white transition">
               {labels.home}
@@ -195,29 +195,31 @@ export function GuideArticle({ guide, path, labels, cta, related, alternates = [
             )}
           </nav>
 
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tracking-wider text-zinc-400 mb-5 font-mono uppercase">
-            <span className="text-gold font-semibold">{guide.tag}</span>
-            <span aria-hidden="true">·</span>
-            <span>
-              {labels.updated} <time dateTime={guide.updated}>{formatGuideDateIn(guide.updated, labels)}</time>
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>
-              {readMinutes(guide)} {labels.minRead}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>{labels.byTeam}</span>
-          </p>
+          <div className="max-w-4xl mx-auto">
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tracking-wider text-zinc-400 mb-5 font-mono uppercase">
+              <span className="text-gold font-semibold">{guide.tag}</span>
+              <span aria-hidden="true">·</span>
+              <span>
+                {labels.updated} <time dateTime={guide.updated}>{formatGuideDateIn(guide.updated, labels)}</time>
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                {readMinutes(guide)} {labels.minRead}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>{labels.byTeam}</span>
+            </p>
 
-          <h1 className="font-display text-3xl sm:text-[40px] leading-tight font-bold tracking-tight mb-8">
-            {guide.title}
-          </h1>
+            <h1 className="font-display text-3xl sm:text-[40px] leading-tight font-bold tracking-tight mb-8">
+              {guide.title}
+            </h1>
 
-          {/* The direct answer comes before anything else, including the image:
+            {/* The direct answer comes before anything else, including the image:
               it is the passage a search snippet or an assistant quotes. */}
-          <p className="text-lg sm:text-xl leading-relaxed text-zinc-100 border-l-2 border-gold pl-5 mb-10">
-            {guide.answer}
-          </p>
+            <p className="text-lg sm:text-xl leading-relaxed text-zinc-100 border-l-2 border-gold pl-5 mb-10">
+              {guide.answer}
+            </p>
+          </div>
 
           {guide.imageAlt ? (
             <figure className="mb-10">
@@ -238,88 +240,90 @@ export function GuideArticle({ guide, path, labels, cta, related, alternates = [
             </div>
           )}
 
-          <div className="space-y-5 text-zinc-300 leading-relaxed text-[17px]">
-            {guide.body.map((block, i) => (
-              <Block key={i} block={block} />
-            ))}
-          </div>
-
-          <section aria-labelledby="faq-heading" className="mt-14">
-            <h2 id="faq-heading" className="font-display text-2xl font-semibold text-white mb-6">
-              {labels.questions}
-            </h2>
-            <dl className="divide-y divide-line border-y border-line">
-              {guide.faq.map((item) => (
-                <div key={item.q} className="py-5">
-                  <dt className="font-semibold text-white">{item.q}</dt>
-                  <dd className="mt-2 text-zinc-300 leading-relaxed">{item.a}</dd>
-                </div>
+          <div className="max-w-4xl mx-auto">
+            <div className="space-y-5 text-zinc-300 leading-relaxed text-[17px]">
+              {guide.body.map((block, i) => (
+                <Block key={i} block={block} />
               ))}
-            </dl>
-          </section>
+            </div>
 
-          {provenance && (
-            <section aria-labelledby="checked-heading" className="mt-14 text-[15px] text-zinc-400 leading-relaxed">
-              <h2 id="checked-heading" className="font-display text-lg font-semibold text-white mb-3">
-                {labels.howChecked}
+            <section aria-labelledby="faq-heading" className="mt-14">
+              <h2 id="faq-heading" className="font-display text-2xl font-semibold text-white mb-6">
+                {labels.questions}
               </h2>
-              <p>{provenance.text}</p>
-              {provenance.sources.length > 0 && (
-                <>
-                  <h3 className="mt-5 mb-2 text-xs uppercase tracking-wider text-zinc-500">{labels.sources}</h3>
-                  <ul className="space-y-1.5">
-                    {provenance.sources.map((source) => (
-                      <li key={source.href}>
-                        <a
-                          href={source.href}
-                          rel="noopener"
-                          className="text-accent hover:text-white transition break-words"
-                        >
-                          {source.label}
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </section>
-          )}
-
-          <section className="mt-14 rounded-2xl border border-line bg-panel p-6 sm:p-8">
-            <h2 className="font-display text-xl font-semibold text-white mb-2">{cta.title}</h2>
-            <p className="text-zinc-400 leading-relaxed mb-5">{cta.text}</p>
-            <Link
-              href={"/auth/register" as Route}
-              className="bg-accent text-[#080C16] hover:opacity-90 transition inline-flex items-center justify-center h-11 px-6 rounded-full text-sm font-semibold"
-            >
-              {labels.getStarted}
-            </Link>
-          </section>
-
-          {related.length > 0 && (
-            <section aria-labelledby="related-heading" className="mt-14">
-              <h2 id="related-heading" className="text-sm text-zinc-500 mb-4">
-                {labels.readNext}
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {related.map((g) => (
-                  <Link
-                    key={g.href}
-                    href={g.href as Route}
-                    className="bg-panel border border-line rounded-2xl p-5 hover:border-zinc-600 transition block"
-                  >
-                    <p className="text-[11px] uppercase tracking-wider text-gold mb-2">{g.tag}</p>
-                    <p className="font-display font-semibold text-white leading-snug">{g.title}</p>
-                  </Link>
+              <dl className="divide-y divide-line border-y border-line">
+                {guide.faq.map((item) => (
+                  <div key={item.q} className="py-5">
+                    <dt className="font-semibold text-white">{item.q}</dt>
+                    <dd className="mt-2 text-zinc-300 leading-relaxed">{item.a}</dd>
+                  </div>
                 ))}
-              </div>
+              </dl>
             </section>
-          )}
 
-          <div className="mt-14">
-            <Link href={labels.guidesPath as Route} className="text-sm text-accent hover:text-white transition-colors">
-              ← {labels.allGuides}
-            </Link>
+            {provenance && (
+              <section aria-labelledby="checked-heading" className="mt-14 text-[15px] text-zinc-400 leading-relaxed">
+                <h2 id="checked-heading" className="font-display text-lg font-semibold text-white mb-3">
+                  {labels.howChecked}
+                </h2>
+                <p>{provenance.text}</p>
+                {provenance.sources.length > 0 && (
+                  <>
+                    <h3 className="mt-5 mb-2 text-xs uppercase tracking-wider text-zinc-500">{labels.sources}</h3>
+                    <ul className="space-y-1.5">
+                      {provenance.sources.map((source) => (
+                        <li key={source.href}>
+                          <a
+                            href={source.href}
+                            rel="noopener"
+                            className="text-accent hover:text-white transition break-words"
+                          >
+                            {source.label}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </section>
+            )}
+
+            <section className="mt-14 rounded-2xl border border-line bg-panel p-6 sm:p-8">
+              <h2 className="font-display text-xl font-semibold text-white mb-2">{cta.title}</h2>
+              <p className="text-zinc-400 leading-relaxed mb-5">{cta.text}</p>
+              <Link
+                href={"/auth/register" as Route}
+                className="bg-accent text-[#080C16] hover:opacity-90 transition inline-flex items-center justify-center h-11 px-6 rounded-full text-sm font-semibold"
+              >
+                {labels.getStarted}
+              </Link>
+            </section>
+
+            {related.length > 0 && (
+              <section aria-labelledby="related-heading" className="mt-14">
+                <h2 id="related-heading" className="text-sm text-zinc-500 mb-4">
+                  {labels.readNext}
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {related.map((g) => (
+                    <Link
+                      key={g.href}
+                      href={g.href as Route}
+                      className="bg-panel border border-line rounded-2xl p-5 hover:border-zinc-600 transition block"
+                    >
+                      <p className="text-[11px] uppercase tracking-wider text-gold mb-2">{g.tag}</p>
+                      <p className="font-display font-semibold text-white leading-snug">{g.title}</p>
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            <div className="mt-14">
+              <Link href={labels.guidesPath as Route} className="text-sm text-accent hover:text-white transition-colors">
+                ← {labels.allGuides}
+              </Link>
+            </div>
           </div>
         </article>
       </main>

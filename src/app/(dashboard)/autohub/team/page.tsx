@@ -41,24 +41,26 @@ export default function AutoHubTeamPage() {
     ]);
   }
   return (
-    <section className="mx-auto max-w-5xl space-y-6 p-4 lg:p-6">
-      <Link
-        href="/autohub"
-        className="inline-flex min-h-11 items-center text-sm text-ink-2"
-      >
-        ← Auto Hub
-      </Link>
-      <header>
-        <div className="mb-3 flex items-center gap-3">
-          <Users className="h-6 w-6 text-gold" />
-          <h1 className="text-2xl font-semibold text-ink">My team</h1>
-        </div>
-        <p className="max-w-2xl text-sm leading-6 text-ink-2">
-          Share your Auto Hub package with your team. Members use their own
-          FXNOD and Deriv accounts; each person controls their own bots and
-          funds.
-        </p>
-      </header>
+    <section className="space-y-4 p-4 lg:space-y-5 lg:p-6">
+      <div className="space-y-2.5">
+        <Link
+          href="/autohub"
+          className="inline-flex items-center gap-1.5 text-sm text-ink-2 transition-colors hover:text-ink"
+        >
+          ← Auto Hub
+        </Link>
+        <header>
+          <div className="mb-1.5 flex items-center gap-2.5">
+            <Users className="h-6 w-6 text-gold" />
+            <h1 className="text-2xl font-semibold text-ink">My team</h1>
+          </div>
+          <p className="max-w-2xl text-sm leading-6 text-ink-2">
+            Share your Auto Hub package with your team. Members use their own
+            FXNOD and Deriv accounts; each person controls their own bots and
+            funds.
+          </p>
+        </header>
+      </div>
       {query.isLoading && (
         <p role="status" className="text-ink-2">
           Loading team access…

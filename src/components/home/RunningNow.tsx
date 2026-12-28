@@ -168,53 +168,62 @@ export function RunningNow() {
           {rows.map((row) => {
             const sign = decimalSign(row.pnl);
             return (
-              <li key={row.key}>
+              <li
+                key={row.key}
+                className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 transition-colors hover:bg-surface-2"
+              >
                 <Link
                   href={row.href as Route}
-                  className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-4 transition-colors hover:bg-surface-2"
+                  className="min-w-0 flex-1 basis-40"
                 >
-                  <span className="min-w-0 flex-1 basis-40">
-                    <span className="block truncate text-sm font-medium text-ink">
-                      {row.name}
-                    </span>
-                    <span className="block text-xs text-ink-3">
-                      {row.product} · {row.isVirtual ? "Demo" : "Real"}
-                      {row.accountId ? ` · ${row.accountId}` : ""}
-                    </span>
+                  <span className="block truncate text-sm font-medium text-ink">
+                    {row.name}
                   </span>
-                  <span className="flex items-center gap-2 text-xs text-ink-2">
-                    <span className="relative flex h-2 w-2">
-                      {row.status === "running" && (
-                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75" />
-                      )}
-                      <span
-                        className={cn(
-                          "relative inline-flex h-2 w-2 rounded-full",
-                          row.status === "running"
-                            ? "bg-green-500"
-                            : row.status === "paused"
-                              ? "bg-amber-500"
-                              : "bg-ink-3",
-                        )}
-                      />
-                    </span>
-                    <span className="capitalize">{row.status}</span>
+                  <span className="block text-xs text-ink-3">
+                    {row.product} · {row.isVirtual ? "Demo" : "Real"}
+                    {row.accountId ? ` · ${row.accountId}` : ""}
+                  </span>
+                </Link>
+                <span className="flex items-center gap-2 text-xs text-ink-2">
+                  <span className="relative flex h-2 w-2">
+                    {row.status === "running" && (
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75" />
+                    )}
                   </span>
                   <span
                     className={cn(
-                      "min-w-[5rem] text-right text-sm tabular-nums",
-                      sign > 0
-                        ? "text-positive"
-                        : sign < 0
-                          ? "text-negative"
-                          : "text-ink-2",
+                      "relative inline-flex h-2 w-2 rounded-full",
+                      row.status === "running"
+                        ? "bg-green-500"
+                        : row.status === "paused"
+                          ? "bg-amber-500"
+                          : "bg-ink-3",
                     )}
+                  />
+                  <span className="capitalize">{row.status}</span>
+                  <Link
+                    href={row.href as Route}
+                    aria-label={`View ${row.name} run`}
+                    className="rounded-md border border-line bg-surface px-2 py-1 font-medium text-ink-2 transition-colors hover:border-ink-3 hover:text-ink"
                   >
-                    {row.currency === "USD"
-                      ? formatMoney(row.pnl)
-                      : `${formatMoney(row.pnl, "")} ${row.currency}`}
-                  </span>
-                </Link>
+                    View
+                  </Link>
+                </span>
+                <span
+                  className={cn(
+                    "min-w-[5rem] text-right text-sm tabular-nums",
+                    sign > 0
+                      ? "text-positive"
+                      : sign < 0
+                        ? "text-negative"
+                        : "text-ink-2",
+                  )}
+                >
+                  {sign > 0 ? "+" : ""}
+                  {row.currency === "USD"
+                    ? formatMoney(row.pnl)
+                    : `${formatMoney(row.pnl, "")} ${row.currency}`}
+                </span>
               </li>
             );
           })}

@@ -175,6 +175,39 @@ export const LiveChart = forwardRef<LiveChartHandle, LiveChartProps>(
     const markersRef = useRef<SeriesMarker<Time>[]>([]);
     const markersApiRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
     const endPriceLineRef = useRef<EndPriceLinePlugin | null>(null);
+    const lastPriceRef = useRef<number | null>(null);
+    const priceBadgeMaskRef = useRef<HTMLDivElement>(null);
+    const priceBadgeTextRef = useRef<HTMLSpanElement>(null);
+    const priceBadgeRafRef = useRef<number | null>(null);
+
+    const schedulePriceBadgeSync = useRef<() => void>(() => {});
+    schedulePriceBadgeSync.current = () => {
+      if (priceBadgeRafRef.current !== null) return;
+      priceBadgeRafRef.current = requestAnimationFrame(() => {
+        priceBadgeRafRef.current = null;
+        const chart = chartRef.current;
+        const series = seriesRef.current;
+        const maskEl = priceBadgeMaskRef.current;
+        const textEl = priceBadgeTextRef.current;
+        const price = lastPriceRef.current;
+        if (!chart || !series || !maskEl || !textEl || price === null) {
+          if (maskEl) maskEl.style.display = "none";
+          return;
+        }
+        const y = series.priceToCoordinate(price);
+        const scaleWidth = chart.priceScale("right").width();
+        const chartHeight = containerRef.current?.clientHeight ?? 0;
+        if (y === null || !Number.isFinite(y) || scaleWidth <= 0 || y < 8 || y > chartHeight - 28) {
+          maskEl.style.display = "none";
+          return;
+        }
+        const formatted = series.priceFormatter().format(price);
+        textEl.textContent = formatted;
+        maskEl.style.display = "flex";
+        maskEl.style.top = `${y}px`;
+        maskEl.style.width = `${scaleWidth}px`;
+      });
+    };
 
     // Indicators state
     const indicatorSeriesRef = useRef<Map<string, ISeriesApi<any>>>(new Map());
@@ -305,10 +338,20 @@ export const LiveChart = forwardRef<LiveChartHandle, LiveChartProps>(
           chart.timeScale().applyOptions({ rightOffset: next.rightOffset });
         }
         fitted = next;
+        schedulePriceBadgeSync.current();
       });
       ro.observe(el);
 
+      // Re-run price badge positioning on pan/zoom/resize so it never drifts.
+      const onVisibleRangeChange = () => schedulePriceBadgeSync.current();
+      chart.timeScale().subscribeVisibleLogicalRangeChange(onVisibleRangeChange);
+
       return () => {
+        chart.timeScale().unsubscribeVisibleLogicalRangeChange(onVisibleRangeChange);
+        if (priceBadgeRafRef.current !== null) {
+          cancelAnimationFrame(priceBadgeRafRef.current);
+          priceBadgeRafRef.current = null;
+        }
         ro.disconnect();
         chart.remove();
         chartRef.current = null;
@@ -340,12 +383,12 @@ export const LiveChart = forwardRef<LiveChartHandle, LiveChartProps>(
 
       if (seriesKind === "candlestick") {
         if (chartType === "ohlc") {
-          seriesRef.current = chart.addSeries(BarSeries, { priceLineVisible: false,
+          seriesRef.current = chart.addSeries(BarSeries, { priceLineVisible: false, lastValueVisible: false,
             upColor: rise,
             downColor: fall,
           });
         } else if (chartType === "hollow") {
-          seriesRef.current = chart.addSeries(CandlestickSeries, { priceLineVisible: false,
+          seriesRef.current = chart.addSeries(CandlestickSeries, { priceLineVisible: false, lastValueVisible: false,
             upColor: "transparent",
             downColor: fall,
             borderUpColor: rise,
@@ -354,7 +397,7 @@ export const LiveChart = forwardRef<LiveChartHandle, LiveChartProps>(
             wickDownColor: fall,
           });
         } else {
-          seriesRef.current = chart.addSeries(CandlestickSeries, { priceLineVisible: false,
+          seriesRef.current = chart.addSeries(CandlestickSeries, { priceLineVisible: false, lastValueVisible: false,
             upColor: rise,
             downColor: fall,
             borderUpColor: rise,
@@ -371,6 +414,7 @@ export const LiveChart = forwardRef<LiveChartHandle, LiveChartProps>(
           lineWidth: 2,
           lastPriceAnimation: 1,
           priceLineVisible: false,
+          lastValueVisible: false,
         });
       }
 
@@ -1113,8 +1157,10 @@ export const LiveChart = forwardRef<LiveChartHandle, LiveChartProps>(
         if (chartRef.current) syncIndicators(chartRef.current, indicatorSeriesRef, indicatorPluginsRef, indicatorPriceLinesRef, activeIndicatorsRef.current, seriesKind, ticksRef.current, candlesRef.current, paneHeights, minimizedIndicators, isDark);
         const last = ticks[ticks.length - 1];
         if (last) {
+            lastPriceRef.current = last.value;
             onPrice?.(last.value);
             endPriceLineRef.current?.updatePosition(last.time as UTCTimestamp, last.value);
+            schedulePriceBadgeSync.current();
           }
       },
       onTick: (tick) => {
@@ -1130,8 +1176,10 @@ export const LiveChart = forwardRef<LiveChartHandle, LiveChartProps>(
           }
         }
         if (chartRef.current) syncIndicators(chartRef.current, indicatorSeriesRef, indicatorPluginsRef, indicatorPriceLinesRef, activeIndicatorsRef.current, seriesKind, ticksRef.current, candlesRef.current, paneHeights, minimizedIndicators, isDark);
+        lastPriceRef.current = tick.value;
         onPrice?.(tick.value);
-          endPriceLineRef.current?.updatePosition(tick.time as UTCTimestamp, tick.value);
+        endPriceLineRef.current?.updatePosition(tick.time as UTCTimestamp, tick.value);
+        schedulePriceBadgeSync.current();
       },
       onSeedCandles: (candles) => {
         candlesRef.current = candles;
@@ -1144,8 +1192,10 @@ export const LiveChart = forwardRef<LiveChartHandle, LiveChartProps>(
         if (chartRef.current) syncIndicators(chartRef.current, indicatorSeriesRef, indicatorPluginsRef, indicatorPriceLinesRef, activeIndicatorsRef.current, seriesKind, ticksRef.current, candlesRef.current, paneHeights, minimizedIndicators, isDark);
         const last = candles[candles.length - 1];
         if (last) {
+            lastPriceRef.current = last.close;
             onPrice?.(last.close);
             endPriceLineRef.current?.updatePosition(last.time as UTCTimestamp, last.close);
+            schedulePriceBadgeSync.current();
           }
       },
       onCandle: (candle) => {
@@ -1165,8 +1215,10 @@ export const LiveChart = forwardRef<LiveChartHandle, LiveChartProps>(
           /* out-of-order candle — ignore */
         }
         if (chartRef.current) syncIndicators(chartRef.current, indicatorSeriesRef, indicatorPluginsRef, indicatorPriceLinesRef, activeIndicatorsRef.current, seriesKind, ticksRef.current, candlesRef.current, paneHeights, minimizedIndicators, isDark);
+        lastPriceRef.current = candle.close;
         onPrice?.(candle.close);
-          endPriceLineRef.current?.updatePosition(candle.time as UTCTimestamp, candle.close);
+        endPriceLineRef.current?.updatePosition(candle.time as UTCTimestamp, candle.close);
+        schedulePriceBadgeSync.current();
       },
     });
 
@@ -1362,6 +1414,29 @@ export const LiveChart = forwardRef<LiveChartHandle, LiveChartProps>(
             </div>
           </div>
         )}
+
+        {/* Solid Y-axis current price badge with ±12px proximity mask to prevent tick label overlap */}
+        <div
+          ref={priceBadgeMaskRef}
+          aria-hidden
+          style={{ display: "none" }}
+          className="pointer-events-none absolute right-0 z-[25] h-[44px] -translate-y-1/2 items-center pl-px"
+        >
+          <div className="absolute inset-0 bg-gradient-to-b from-transparent via-opt-bg via-25% to-transparent" />
+          <div
+            style={{ backgroundColor: (isDark ? CHART_COLORS : LIGHT_CHART_COLORS).ink }}
+            className="relative z-10 flex w-full items-center justify-center rounded-l-[4px] px-1.5 py-[3px] shadow-md"
+          >
+            <span
+              ref={priceBadgeTextRef}
+              className={
+                isDark
+                  ? "font-mono text-[11px] font-semibold leading-none text-[#080f1c] tabular-nums"
+                  : "font-mono text-[11px] font-semibold leading-none text-white tabular-nums"
+              }
+            />
+          </div>
+        </div>
 
         <FeedStatusBadge status={status} unsupported={!derivSymbol} />
       </div>
