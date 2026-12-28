@@ -28,6 +28,8 @@ export interface PanelBuyResult {
   canBuy: boolean;
   /** Sub-text for BuyButton — "Fetching payout…" while quoting, real value once ready, null when disabled. */
   payoutLabel: string | null;
+  /** Dynamic risk/reward summary, e.g. "+9.01 USD (+90.1%)" calculated from stake & payout. */
+  netProfitLabel: string | null;
   errorMsg: string | null;
   // The quote comes from the WS stream, which carries payout_choices on top of
   // the REST shape — so panels get the frame type, not the REST response.
@@ -125,6 +127,18 @@ export function usePanelBuy(request: ProposalRequest | null): PanelBuyResult {
       ? `Payout  ${Number(proposal.payout_amount).toFixed(2)} ${proposal.currency}`
       : null;
 
+  const numericStake = Number(request?.stake ?? 0);
+  const numericPayout = proposal ? Number(proposal.payout_amount) : NaN;
+  const netProfitLabel =
+    !quoting && proposal && numericStake > 0 && Number.isFinite(numericPayout)
+      ? (() => {
+          const diff = numericPayout - numericStake;
+          const roi = (diff / numericStake) * 100;
+          const sign = diff >= 0 ? "+" : "";
+          return `${sign}${diff.toFixed(2)} ${proposal.currency} (${sign}${roi.toFixed(1)}%)`;
+        })()
+      : null;
+
   const gateMsg =
     linkLoading
       ? "Checking your Deriv connection…"
@@ -159,6 +173,7 @@ export function usePanelBuy(request: ProposalRequest | null): PanelBuyResult {
     lastTrade,
     canBuy,
     payoutLabel,
+    netProfitLabel,
     errorMsg,
     proposal,
     payoutChoices: proposal?.payout_choices ?? payoutChoices,

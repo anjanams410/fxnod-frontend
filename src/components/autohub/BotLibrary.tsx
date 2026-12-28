@@ -7,7 +7,14 @@ import { ArrowRight, Bot, Grid2X2, List, Search, SlidersHorizontal, Star, X } fr
 import type { AutoHubBot } from "@/services/api/model";
 import { useBotFavourites } from "@/hooks/useBotFavourites";
 import { FavouriteButton } from "./FavouriteButton";
-import { contractLabel, durationLabel, filterBots } from "./catalogue";
+import {
+  botProfile,
+  conciseDescription,
+  contractLabel,
+  contractTone,
+  durationLabel,
+  filterBots,
+} from "./catalogue";
 import { cn } from "@/lib/cn";
 
 const PAGE_SIZE = 12;
@@ -296,76 +303,104 @@ export function BotLibrary({
       ) : (
         <div
           className={cn(
-            "grid gap-3 min-w-0",
+            "grid gap-3.5 min-w-0",
             view === "grid"
-              ? "grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+              ? "grid-cols-1 md:grid-cols-2 xl:grid-cols-3"
               : "grid-cols-1",
           )}
         >
-          {filtered.slice(start, start + PAGE_SIZE).map((bot) => (
-            <article
-              key={bot.bot_id}
-              className={cn(
-                "rounded-2xl border border-line bg-surface p-3.5 sm:p-4 flex gap-3 min-w-0 shadow-sm hover:border-line-2 hover:shadow-md transition-[border-color,box-shadow]",
-                view === "grid"
-                  ? "flex-col"
-                  : "flex-col sm:flex-row sm:items-center",
-              )}
-            >
-              <div className="flex-1 min-w-0">
-                <div className="flex items-start gap-3">
-                  <span className="tool-symbol h-9 w-9 shrink-0 rounded-lg bg-surface-2 flex items-center justify-center text-ink-2">
-                    <Bot size={19} />
-                  </span>
-                  <div className="flex-1 min-w-0">
-                    <h3 className="text-base font-semibold text-ink">
-                      {bot.name}
-                    </h3>
-                    <p className="text-xs text-ink-3 mt-1 line-clamp-1">{bot.tagline}</p>
-                  </div>
-                  <FavouriteButton
-                    name={bot.name}
-                    selected={favourites.ids.has(bot.bot_id)}
-                    disabled={!favourites.ready || favourites.saving}
-                    onClick={() => favourites.toggle(bot.bot_id)}
-                  />
-                </div>
-                <p className="text-xs text-ink-2 mt-3 leading-relaxed line-clamp-2 min-h-[2.25rem]">
-                  {bot.description}
-                </p>
-                <ul className="flex flex-wrap gap-1.5 mt-3 text-[11px] text-ink-3">
-                  {[
-                    contractLabel(bot.contract_type),
-                    durationLabel(bot),
-                    bot.max_markets === 1
-                      ? "Single market"
-                      : `Up to ${bot.max_markets} markets`,
-                    ...(bot.has_shadow_lane ? ["Shadow lane"] : []),
-                  ].map((fact) => (
-                    <li
-                      className="rounded-full bg-surface-2 px-2.5 py-1"
-                      key={fact}
+          {filtered.slice(start, start + PAGE_SIZE).map((bot) => {
+            const tone = contractTone(bot.contract_type);
+            const profile = botProfile(bot);
+            const summary = conciseDescription(bot.description);
+            const isRunning = runningIds.has(bot.bot_id);
+            const marketMode =
+              bot.max_markets === 1
+                ? "Single market"
+                : `Up to ${bot.max_markets} markets`;
+
+            return (
+              <article
+                key={bot.bot_id}
+                className={cn(
+                  "group h-full rounded-2xl border border-line bg-surface p-4 flex gap-3 min-w-0 shadow-sm hover:border-line-2 hover:shadow-md transition-[border-color,box-shadow]",
+                  view === "grid"
+                    ? "flex-col"
+                    : "flex-col sm:flex-row sm:items-center",
+                )}
+              >
+                <div className="flex flex-1 flex-col min-w-0">
+                  <div className="flex items-start gap-3">
+                    <span
+                      className={cn(
+                        "tool-symbol h-9 w-9 shrink-0 rounded-lg flex items-center justify-center",
+                        tone.icon,
+                      )}
                     >
-                      {fact}
-                    </li>
-                  ))}
-                  {runningIds.has(bot.bot_id) && (
-                    <li className="rounded-full bg-emerald-500/10 text-emerald-500 px-2.5 py-1">
-                      Running
-                    </li>
-                  )}
-                </ul>
-              </div>
-              <div className={cn("shrink-0 pt-1", view === "list" && "sm:w-44 sm:pt-0")}>
-                <Link
-                  href={`/autohub/bots/${bot.bot_id}` as Route}
-                  className="min-h-11 sm:min-h-10 rounded-lg bg-action text-action-ink text-sm font-medium flex items-center justify-center gap-2 hover:opacity-85 transition-opacity"
-                >
-                  View & set up <ArrowRight size={16} />
-                </Link>
-              </div>
-            </article>
-          ))}
+                      <Bot size={19} />
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <h3 className="text-base font-semibold text-ink leading-snug">
+                        {bot.name}
+                      </h3>
+                      <p className="text-xs text-ink-3 mt-0.5 line-clamp-1">
+                        {bot.tagline}
+                      </p>
+                    </div>
+                    <FavouriteButton
+                      name={bot.name}
+                      selected={favourites.ids.has(bot.bot_id)}
+                      disabled={!favourites.ready || favourites.saving}
+                      onClick={() => favourites.toggle(bot.bot_id)}
+                    />
+                  </div>
+
+                  <p className="text-xs text-ink-2 mt-3 leading-relaxed min-h-[2.4rem]">
+                    {summary}
+                  </p>
+
+                  {/* Primary decision badges: color-coded trade type + risk/profile */}
+                  <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] font-medium">
+                    <span className={cn("rounded-full px-2.5 py-0.5", tone.badge)}>
+                      {contractLabel(bot.contract_type)}
+                    </span>
+                    <span className={cn("rounded-full px-2.5 py-0.5", profile.className)}>
+                      {profile.label}
+                    </span>
+                    {bot.has_shadow_lane && (
+                      <span className="rounded-full border border-line bg-surface-2/80 px-2.5 py-0.5 text-ink-2">
+                        Shadow lane
+                      </span>
+                    )}
+                    {isRunning && (
+                      <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-emerald-400">
+                        Running
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Subtle secondary metadata line instead of noisy repeated pills */}
+                  <p className="mt-auto pt-2.5 text-[11px] text-ink-3">
+                    {durationLabel(bot)} · {marketMode}
+                  </p>
+                </div>
+
+                <div className={cn("shrink-0 pt-1", view === "list" && "sm:w-44 sm:pt-0")}>
+                  <Link
+                    href={`/autohub/bots/${bot.bot_id}` as Route}
+                    className={cn(
+                      "min-h-11 sm:min-h-10 rounded-lg border border-line-2/70 bg-surface-2/40 text-sm font-medium text-ink",
+                      "flex items-center justify-center gap-2 transition-colors duration-150",
+                      "group-hover:border-action group-hover:bg-action group-hover:text-action-ink",
+                      "hover:border-action hover:bg-action hover:text-action-ink",
+                    )}
+                  >
+                    View & set up <ArrowRight size={16} />
+                  </Link>
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
       {filtered.length > PAGE_SIZE && (!savedOnly || favourites.ready) && (

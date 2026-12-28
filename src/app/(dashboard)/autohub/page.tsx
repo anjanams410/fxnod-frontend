@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import Link from "next/link";
 import type { Route } from "next";
 import { useQueryClient } from "@tanstack/react-query";
+import { Users } from "lucide-react";
 import { toast } from "sonner";
 import { BotMembershipBanner } from "@/components/tools/BotMembershipBanner";
 import {
@@ -92,28 +93,40 @@ export default function AutoHubPage() {
 
   return (
     <section className="space-y-4 p-4 lg:space-y-6 lg:p-6">
-      <header>
-        <h1 className="hidden text-xl font-semibold text-ink sm:block sm:text-2xl">
-          Auto Hub
-        </h1>
-        <p className="text-sm text-ink-2 sm:mt-1 max-w-2xl leading-relaxed">
-          Browse ready-made bots. Review the stake and risk limits before each
-          run.
-        </p>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="hidden text-xl font-semibold text-ink sm:block sm:text-2xl">
+            Auto Hub
+          </h1>
+          <p className="text-sm text-ink-2 sm:mt-1 max-w-2xl leading-relaxed">
+            Browse ready-made bots. Review the stake and risk limits before each
+            run.
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {activeRuns.length > 0 && (
+            <a
+              href="#running-now"
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3.5 text-sm font-medium text-emerald-400 transition-colors hover:bg-emerald-500/15"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden />
+              Active Bots ({activeRuns.length})
+            </a>
+          )}
+          <Link
+            href={"/autohub/team" as Route}
+            className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-line bg-surface px-3.5 text-sm font-medium text-ink-2 transition-colors hover:border-line-2 hover:bg-surface-2 hover:text-ink"
+          >
+            <Users className="h-4 w-4 text-ink-3" aria-hidden />
+            Team access →
+          </Link>
+        </div>
       </header>
 
       <BotMembershipBanner toolId="autohub" />
-      <div className="flex justify-end">
-        <Link
-          href={"/autohub/team" as Route}
-          className="inline-flex min-h-11 items-center rounded-xl border border-line bg-surface px-4 text-sm font-medium text-ink hover:bg-surface-2"
-        >
-          My team →
-        </Link>
-      </div>
 
       {activeRuns.length > 0 && (
-        <div className="space-y-3">
+        <div id="running-now" className="space-y-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-sm font-bold text-ink tracking-wider uppercase">
               Running now

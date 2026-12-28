@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, Menu } from "lucide-react";
 import { useAuthStore } from "@/stores/authStore";
-import { AppsGridIcon } from "@/components/ui/Icons";
 import { cn } from "@/lib/cn";
 import { AuthModal } from "../auth/AuthModal";
 import { ConnectDerivButton } from "../deriv/ConnectDerivButton";
@@ -54,6 +54,39 @@ export function TopBar({
   const [authOpen, setAuthOpen] = useState(false);
   const [flyoutOpen, setFlyoutOpen] = useState(false);
   const gridRef = useRef<HTMLButtonElement>(null);
+  const tabsScrollRef = useRef<HTMLDivElement>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  const updateScrollIndicators = useCallback(() => {
+    const el = tabsScrollRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 2);
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+  }, []);
+
+  useEffect(() => {
+    const el = tabsScrollRef.current;
+    if (!el) return;
+    updateScrollIndicators();
+    const ro = new ResizeObserver(updateScrollIndicators);
+    ro.observe(el);
+    if (el.firstElementChild) {
+      ro.observe(el.firstElementChild);
+    }
+    el.addEventListener("scroll", updateScrollIndicators, { passive: true });
+    return () => {
+      ro.disconnect();
+      el.removeEventListener("scroll", updateScrollIndicators);
+    };
+  }, [updateScrollIndicators]);
+
+  const scrollTabs = (direction: "left" | "right") => {
+    tabsScrollRef.current?.scrollBy({
+      left: direction === "left" ? -220 : 220,
+      behavior: "smooth",
+    });
+  };
 
   return (
     <div className="flex h-full flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 land:flex-nowrap land:py-1 lg:flex-nowrap lg:px-4 lg:py-0">
@@ -72,7 +105,7 @@ export function TopBar({
             : "text-opt-ink-3 hover:bg-opt-bg-sunk hover:text-opt-ink",
         )}
       >
-        <AppsGridIcon className="h-[18px] w-[18px]" />
+        <Menu className="h-[18px] w-[18px]" />
       </button>
       {flyoutOpen && (
         <AnchoredPopover anchorRef={gridRef} onClose={() => setFlyoutOpen(false)}>
@@ -87,8 +120,39 @@ export function TopBar({
       )}
 
       {/* Trading methods — scroll independently, never push the right cluster */}
-      <div className="no-scrollbar min-w-0 flex-1 overflow-x-auto whitespace-nowrap lg:pb-1 lg:[scrollbar-width:thin]">
-        <ContractTypeTabs value={contractType} onChange={onContractTypeChange} />
+      <div className="relative flex min-w-0 flex-1 items-center overflow-hidden">
+        {canScrollLeft && (
+          <div className="pointer-events-none absolute inset-y-0 left-0 z-10 flex items-center bg-gradient-to-r from-opt-bg-elev via-opt-bg-elev/90 to-transparent pr-5">
+            <button
+              type="button"
+              aria-label="Scroll trade types left"
+              onClick={() => scrollTabs("left")}
+              className="pointer-events-auto grid h-6 w-6 place-items-center rounded-full border border-opt-line/80 bg-opt-bg-elev/95 text-opt-ink-3 shadow-sm transition-colors hover:bg-opt-bg-sunk hover:text-opt-ink"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
+        <div
+          ref={tabsScrollRef}
+          className="no-scrollbar min-w-0 flex-1 overflow-x-auto whitespace-nowrap pl-2"
+        >
+          <ContractTypeTabs value={contractType} onChange={onContractTypeChange} />
+        </div>
+
+        {canScrollRight && (
+          <div className="pointer-events-none absolute inset-y-0 right-0 z-10 flex items-center bg-gradient-to-l from-opt-bg-elev via-opt-bg-elev/90 to-transparent pl-5">
+            <button
+              type="button"
+              aria-label="Scroll trade types right"
+              onClick={() => scrollTabs("right")}
+              className="pointer-events-auto grid h-6 w-6 place-items-center rounded-full border border-opt-line/80 bg-opt-bg-elev/95 text-opt-ink-3 shadow-sm transition-colors hover:bg-opt-bg-sunk hover:text-opt-ink"
+            >
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Right cluster — pinned far right */}
